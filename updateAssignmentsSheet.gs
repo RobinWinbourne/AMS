@@ -1454,7 +1454,17 @@ function assignments_saveEditAssignment(payload) {
       "contact_secondary_add_day",
       "contact_secondary_add_all",
       "contact_secondary_remove_day",
-      "contact_secondary_remove_all"
+      "contact_secondary_remove_all",
+      
+      // ✅ Work Description
+      "workdesc_group_day",
+      "workdesc_group_all",
+      "workdesc_emp_day",
+      "workdesc_emp_all",
+
+      // ✅ Times
+      "time_day",
+      "time_all"
     ]);
 
     if (!MODES.has(mode)) throw new Error("Invalid mode");
@@ -1548,6 +1558,80 @@ function assignments_saveEditAssignment(payload) {
       const removeId = String(payload.removeId || "").trim();
       if (!removeId) throw new Error("Missing removeId");
       return assignments_removeSecondaryContactForAllDays_({ token: payload.token, assCode, removeId });
+    }
+
+    if (mode === "workdesc_group_day") {
+      const workDesc = (payload.workDesc != null) ? String(payload.workDesc) : "";
+      if (!assDay) throw new Error("Missing assDay");
+      return assignments_setWorkDescForGroupDay_({
+        token: payload.token,
+        assCode,
+        assDay,
+        workDesc
+      });
+    }
+
+    if (mode === "workdesc_group_all") {
+      const workDesc = (payload.workDesc != null) ? String(payload.workDesc) : "";
+      return assignments_setWorkDescForGroupAllDays_({
+        token: payload.token,
+        assCode,
+        workDesc
+      });
+    }
+
+    if (mode === "workdesc_emp_day") {
+      const empCode = String(payload.empCode || "").trim();
+      const workDesc = (payload.workDesc != null) ? String(payload.workDesc) : "";
+      if (!assDay || !empCode) throw new Error("Missing assDay or empCode");
+      return assignments_setWorkDescForEmpDay_({
+        token: payload.token,
+        assCode,
+        assDay,
+        empCode,
+        workDesc
+      });
+    }
+
+    if (mode === "workdesc_emp_all") {
+      const empCode = String(payload.empCode || "").trim();
+      const workDesc = (payload.workDesc != null) ? String(payload.workDesc) : "";
+      if (!empCode) throw new Error("Missing empCode");
+      return assignments_setWorkDescForEmpAllDays_({
+        token: payload.token,
+        assCode,
+        empCode,
+        workDesc
+      });
+    }
+
+    if (mode === "time_day") {
+      const empCode = String(payload.empCode || "").trim();
+      const startTime = (payload.startTime != null) ? String(payload.startTime).trim() : "";
+      const finishTime = (payload.finishTime != null) ? String(payload.finishTime).trim() : "";
+      if (!assDay || !empCode) throw new Error("Missing assDay or empCode");
+      return assignments_setTimesForEmpDay_({
+        token: payload.token,
+        assCode,
+        assDay,
+        empCode,
+        startTime,
+        finishTime
+      });
+    }
+
+    if (mode === "time_all") {
+      const empCode = String(payload.empCode || "").trim();
+      const startTime = (payload.startTime != null) ? String(payload.startTime).trim() : "";
+      const finishTime = (payload.finishTime != null) ? String(payload.finishTime).trim() : "";
+      if (!empCode) throw new Error("Missing empCode");
+      return assignments_setTimesForEmpAllDays_({
+        token: payload.token,
+        assCode,
+        empCode,
+        startTime,
+        finishTime
+      });
     }
 
     return { ok: true };
@@ -2421,6 +2505,392 @@ function assignments_cancelGroupForAllDays_(payload) {
 }
 
 
+// ===================================================================
+// 10m) Micro: Edit Start/Finish times (INDIVIDUAL modal)
+//      - time_day : one employee on one day
+//      - time_all : one employee across all days
+//
+// Payload accepts startTime and/or finishTime (HH:MM). Either may be blank.
+// Enforces: Night shift + same start/finish date cannot cross midnight
+// ===================================================================
+
+function _isValidHHMM_(s){
+  const m = String(s || "").trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return false;
+  const hh = Number(m[1]), mm = Number(m[2]);
+  return Number.isFinite(hh) && Number.isFinite(mm) && hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59;
+}
+
+function _timeToMins_(hhmm){
+  const m = String(hhmm || "").trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return NaN;
+  const hh = Number(m[1]), mm = Number(m[2]);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return NaN;
+  return hh * 60 + mm;
+}
+
+function _isSameDmy_(d1, d2){
+  const a = String(d1 || "").trim();
+  const b = String(d2 || "").trim();
+  return !!a && !!b && a === b;
+}
+
+function _validateNightSameDayNoMidnightCross_(row, startTimeMaybe, finishTimeMaybe){
+  // Only applies when:
+  // - shiftType === "Night"
+  // - stDate === fiDate (same day)
+  // - AND the resulting times would cross midnight (finish < start)
+  const shiftType = String(row?.ass_shiftType || "").trim();
+  if (shiftType !== "Night") return;
+
+  if (!_isSameDmy_(row?.ass_stDate, row?.ass_fiDate)) return;
+
+  // Determine "effective" times after edit (fall back to current row times)
+  const effStart = startTimeMaybe ? String(startTimeMaybe).trim() : String(row?.ass_stTime || "").trim();
+  const effFinish = finishTimeMaybe ? String(finishTimeMaybe).trim() : String(row?.ass_fiTime || "").trim();
+
+  // If either missing, we can't evaluate crossing; allow (client should keep them valid)
+  if (!effStart || !effFinish) return;
+  if (!_isValidHHMM_(effStart) || !_isValidHHMM_(effFinish)) return;
+
+  const stM = _timeToMins_(effStart);
+  const fiM = _timeToMins_(effFinish);
+  if (!Number.isFinite(stM) || !Number.isFinite(fiM)) return;
+
+  if (fiM < stM) {
+    throw new Error("Night shift with the same Start and Finish date cannot cross midnight. Please adjust times or dates.");
+  }
+}
+
+function assignments_setTimesForEmpDay_(payload){
+  try {
+    if (!payload || !payload.token || !validateToken(payload.token)) throw new Error("Invalid session");
+    if (!getManagerNameByToken(payload.token)) throw new Error("Invalid session");
+
+    const session = initUserSessionPage(payload.token);
+    if (!session || session.error) throw new Error("Session error");
+
+    const perms = session.permissions || {};
+    if (!perms.editAssignments) throw new Error("NO_PERMISSION");
+
+    const assCode = String(payload.assCode || "").trim();
+    const assDay  = String(payload.assDay  || "").trim();
+    const empCode = String(payload.empCode || "").trim();
+    const startTime  = String(payload.startTime || "").trim();
+    const finishTime = String(payload.finishTime || "").trim();
+
+    if (!assCode || !assDay || !empCode) throw new Error("Missing assCode/assDay/empCode");
+
+    if (!startTime && !finishTime) return { ok: true }; // nothing to change
+
+    if (startTime && !_isValidHHMM_(startTime)) throw new Error("Invalid startTime (expected HH:MM)");
+    if (finishTime && !_isValidHHMM_(finishTime)) throw new Error("Invalid finishTime (expected HH:MM)");
+
+    // Read the specific row (need shiftType + dates for the midnight rule)
+    const requestedCols = [
+      "ass_assCode","ass_assDay","ass_empCode",
+      "ass_shiftType","ass_stDate","ass_fiDate",
+      "ass_stTime","ass_fiTime"
+    ];
+
+    const rows = getAssignmentsData(requestedCols, { ass_assCode: assCode }, { dateFormat: "dmy" }) || [];
+    if (!rows.length) return { ok: true };
+
+    const target = rows.find(r =>
+      String(r.ass_assDay || "").trim() === assDay &&
+      String(r.ass_empCode || "").trim() === empCode
+    );
+
+    if (!target) throw new Error("No row found for that employee/day");
+
+    _validateNightSameDayNoMidnightCross_(target, startTime, finishTime);
+
+    const patch = {
+      ass_assCode: assCode,
+      ass_assDay: assDay,
+      ass_empCode: empCode
+    };
+    if (startTime)  patch.ass_stTime = startTime;
+    if (finishTime) patch.ass_fiTime = finishTime;
+
+    const res = submitNewAssignmentsData({
+      token: payload.token,
+      type: "batchEdit",
+      items: [patch]
+    });
+
+    if (res && res.error) throw new Error(res.error);
+    return { ok: true };
+  } catch (err) {
+    return { error: err.message };
+  }
+}
+
+function assignments_setTimesForEmpAllDays_(payload){
+  try {
+    if (!payload || !payload.token || !validateToken(payload.token)) throw new Error("Invalid session");
+    if (!getManagerNameByToken(payload.token)) throw new Error("Invalid session");
+
+    const session = initUserSessionPage(payload.token);
+    if (!session || session.error) throw new Error("Session error");
+
+    const perms = session.permissions || {};
+    if (!perms.editAssignments) throw new Error("NO_PERMISSION");
+
+    const assCode = String(payload.assCode || "").trim();
+    const empCode = String(payload.empCode || "").trim();
+    const startTime  = String(payload.startTime || "").trim();
+    const finishTime = String(payload.finishTime || "").trim();
+
+    if (!assCode || !empCode) throw new Error("Missing assCode/empCode");
+
+    if (!startTime && !finishTime) return { ok: true }; // nothing to change
+
+    if (startTime && !_isValidHHMM_(startTime)) throw new Error("Invalid startTime (expected HH:MM)");
+    if (finishTime && !_isValidHHMM_(finishTime)) throw new Error("Invalid finishTime (expected HH:MM)");
+
+    const requestedCols = [
+      "ass_assCode","ass_assDay","ass_empCode",
+      "ass_shiftType","ass_stDate","ass_fiDate",
+      "ass_stTime","ass_fiTime"
+    ];
+
+    const rows = getAssignmentsData(requestedCols, { ass_assCode: assCode }, { dateFormat: "dmy" }) || [];
+    if (!rows.length) return { ok: true };
+
+    const targets = rows.filter(r => String(r.ass_empCode || "").trim() === empCode);
+    if (!targets.length) return { ok: true };
+
+    // Validate midnight rule per-row (because some days might be same-day, some might not)
+    targets.forEach(r => _validateNightSameDayNoMidnightCross_(r, startTime, finishTime));
+
+    const items = targets.map(r => {
+      const day = String(r.ass_assDay || "").trim();
+      const patch = {
+        ass_assCode: assCode,
+        ass_assDay: day,
+        ass_empCode: empCode
+      };
+      if (startTime)  patch.ass_stTime = startTime;
+      if (finishTime) patch.ass_fiTime = finishTime;
+      return patch;
+    }).filter(p => p.ass_assDay);
+
+    if (!items.length) return { ok: true };
+
+    const res = submitNewAssignmentsData({
+      token: payload.token,
+      type: "batchEdit",
+      items
+    });
+
+    if (res && res.error) throw new Error(res.error);
+    return { ok: true };
+  } catch (err) {
+    return { error: err.message };
+  }
+}
+
+// ===================================================================
+// 10n) Micro: Work Description edits
+//
+// Group modal:
+//  - workdesc_group_day : updates ass_workDesc for ALL operatives on that day (including inactive)
+//  - workdesc_group_all : updates ass_workDesc for ALL operatives on ALL days (including inactive)
+//
+// Individual modal:
+//  - workdesc_emp_day   : updates ass_workDesc for ONE operative on ONE day
+//  - workdesc_emp_all   : updates ass_workDesc for ONE operative across ALL days
+// ===================================================================
+
+function assignments_setWorkDescForGroupDay_(payload){
+  try {
+    if (!payload || !payload.token || !validateToken(payload.token)) throw new Error("Invalid session");
+    if (!getManagerNameByToken(payload.token)) throw new Error("Invalid session");
+
+    const session = initUserSessionPage(payload.token);
+    if (!session || session.error) throw new Error("Session error");
+
+    const perms = session.permissions || {};
+    if (!perms.editAssignments) throw new Error("NO_PERMISSION");
+
+    const assCode = String(payload.assCode || "").trim();
+    const assDay  = String(payload.assDay  || "").trim();
+    const workDesc = (payload.workDesc != null) ? String(payload.workDesc).trim() : "";
+
+    if (!assCode || !assDay) throw new Error("Missing assCode/assDay");
+
+    // Include inactive rows intentionally (do NOT use activeOnly)
+    const requestedCols = ["ass_assCode","ass_assDay","ass_empCode"];
+    const rows = getAssignmentsData(requestedCols, { ass_assCode: assCode }, { dateFormat: "dmy" }) || [];
+    if (!rows.length) return { ok: true };
+
+    const targets = rows.filter(r => String(r.ass_assDay || "").trim() === assDay);
+    if (!targets.length) return { ok: true };
+
+    const items = targets.map(r => ({
+      ass_assCode: assCode,
+      ass_assDay:  String(r.ass_assDay || "").trim(),
+      ass_empCode: String(r.ass_empCode || "").trim(),
+      ass_workDesc: workDesc
+    })).filter(it => it.ass_assDay && it.ass_empCode);
+
+    if (!items.length) return { ok: true };
+
+    const res = submitNewAssignmentsData({
+      token: payload.token,
+      type: "batchEdit",
+      items
+    });
+
+    if (res && res.error) throw new Error(res.error);
+    return { ok: true };
+
+  } catch (err) {
+    return { error: err.message };
+  }
+}
+
+function assignments_setWorkDescForGroupAllDays_(payload){
+  try {
+    if (!payload || !payload.token || !validateToken(payload.token)) throw new Error("Invalid session");
+    if (!getManagerNameByToken(payload.token)) throw new Error("Invalid session");
+
+    const session = initUserSessionPage(payload.token);
+    if (!session || session.error) throw new Error("Session error");
+
+    const perms = session.permissions || {};
+    if (!perms.editAssignments) throw new Error("NO_PERMISSION");
+
+    const assCode = String(payload.assCode || "").trim();
+    const workDesc = (payload.workDesc != null) ? String(payload.workDesc).trim() : "";
+
+    if (!assCode) throw new Error("Missing assCode");
+
+    // Include inactive rows intentionally
+    const requestedCols = ["ass_assCode","ass_assDay","ass_empCode"];
+    const rows = getAssignmentsData(requestedCols, { ass_assCode: assCode }, { dateFormat: "dmy" }) || [];
+    if (!rows.length) return { ok: true };
+
+    const items = rows.map(r => ({
+      ass_assCode: assCode,
+      ass_assDay:  String(r.ass_assDay || "").trim(),
+      ass_empCode: String(r.ass_empCode || "").trim(),
+      ass_workDesc: workDesc
+    })).filter(it => it.ass_assDay && it.ass_empCode);
+
+    if (!items.length) return { ok: true };
+
+    const res = submitNewAssignmentsData({
+      token: payload.token,
+      type: "batchEdit",
+      items
+    });
+
+    if (res && res.error) throw new Error(res.error);
+    return { ok: true };
+
+  } catch (err) {
+    return { error: err.message };
+  }
+}
+
+function assignments_setWorkDescForEmpDay_(payload){
+  try {
+    if (!payload || !payload.token || !validateToken(payload.token)) throw new Error("Invalid session");
+    if (!getManagerNameByToken(payload.token)) throw new Error("Invalid session");
+
+    const session = initUserSessionPage(payload.token);
+    if (!session || session.error) throw new Error("Session error");
+
+    const perms = session.permissions || {};
+    if (!perms.editAssignments) throw new Error("NO_PERMISSION");
+
+    const assCode = String(payload.assCode || "").trim();
+    const assDay  = String(payload.assDay  || "").trim();
+    const empCode = String(payload.empCode || "").trim();
+    const workDesc = (payload.workDesc != null) ? String(payload.workDesc).trim() : "";
+
+    if (!assCode || !assDay || !empCode) throw new Error("Missing assCode/assDay/empCode");
+
+    const requestedCols = ["ass_assCode","ass_assDay","ass_empCode"];
+    const rows = getAssignmentsData(requestedCols, { ass_assCode: assCode }, { dateFormat: "dmy" }) || [];
+    if (!rows.length) return { ok: true };
+
+    const target = rows.find(r =>
+      String(r.ass_assDay || "").trim() === assDay &&
+      String(r.ass_empCode || "").trim() === empCode
+    );
+
+    if (!target) throw new Error("No row found for that employee/day");
+
+    const res = submitNewAssignmentsData({
+      token: payload.token,
+      type: "batchEdit",
+      items: [{
+        ass_assCode: assCode,
+        ass_assDay: assDay,
+        ass_empCode: empCode,
+        ass_workDesc: workDesc
+      }]
+    });
+
+    if (res && res.error) throw new Error(res.error);
+    return { ok: true };
+
+  } catch (err) {
+    return { error: err.message };
+  }
+}
+
+function assignments_setWorkDescForEmpAllDays_(payload){
+  try {
+    if (!payload || !payload.token || !validateToken(payload.token)) throw new Error("Invalid session");
+    if (!getManagerNameByToken(payload.token)) throw new Error("Invalid session");
+
+    const session = initUserSessionPage(payload.token);
+    if (!session || session.error) throw new Error("Session error");
+
+    const perms = session.permissions || {};
+    if (!perms.editAssignments) throw new Error("NO_PERMISSION");
+
+    const assCode = String(payload.assCode || "").trim();
+    const empCode = String(payload.empCode || "").trim();
+    const workDesc = (payload.workDesc != null) ? String(payload.workDesc).trim() : "";
+
+    if (!assCode || !empCode) throw new Error("Missing assCode/empCode");
+
+    // Include inactive rows intentionally
+    const requestedCols = ["ass_assCode","ass_assDay","ass_empCode"];
+    const rows = getAssignmentsData(requestedCols, { ass_assCode: assCode }, { dateFormat: "dmy" }) || [];
+    if (!rows.length) return { ok: true };
+
+    const targets = rows.filter(r => String(r.ass_empCode || "").trim() === empCode);
+    if (!targets.length) return { ok: true };
+
+    const items = targets.map(r => ({
+      ass_assCode: assCode,
+      ass_assDay:  String(r.ass_assDay || "").trim(),
+      ass_empCode: empCode,
+      ass_workDesc: workDesc
+    })).filter(it => it.ass_assDay);
+
+    if (!items.length) return { ok: true };
+
+    const res = submitNewAssignmentsData({
+      token: payload.token,
+      type: "batchEdit",
+      items
+    });
+
+    if (res && res.error) throw new Error(res.error);
+    return { ok: true };
+
+  } catch (err) {
+    return { error: err.message };
+  }
+}
+
 
 // ===================================================================
 // 11) Micro: ADD support employees
@@ -2606,8 +3076,19 @@ function assignments_addEmployeesToGroup_(payload) {
     const rows = getAssignmentsData(requestedCols, { ass_assCode: assCode }, { dateFormat: "dmy" }) || [];
     if (!rows.length) return { ok: true, added: 0 };
 
-    // Unique days in this assignment
-    const days = Array.from(new Set(rows.map(r => String(r.ass_assDay || "").trim()).filter(Boolean)))
+    // ---- NEW RULE: only target days with at least one active row ----
+    // Group rows by day
+    const dayToRows = new Map();
+    rows.forEach(r => {
+      const day = String(r.ass_assDay || "").trim();
+      if (!day) return;
+      if (!dayToRows.has(day)) dayToRows.set(day, []);
+      dayToRows.get(day).push(r);
+    });
+
+    // Eligible days: at least one active row exists on that day
+    const eligibleDays = Array.from(dayToRows.keys())
+      .filter(day => (dayToRows.get(day) || []).some(r => r.ass_active === true))
       .sort((a,b) => {
         const na = /^\d+$/.test(a) ? Number(a) : null;
         const nb = /^\d+$/.test(b) ? Number(b) : null;
@@ -2615,22 +3096,27 @@ function assignments_addEmployeesToGroup_(payload) {
         return String(a).localeCompare(String(b));
       });
 
-    // Existing composite keys day|emp
+    // If EVERYTHING is cancelled, nothing to do (prevents resurrecting any days)
+    if (!eligibleDays.length) return { ok: true, skippedAllDaysCancelled: true };
+
+    // Existing composite keys day|emp (includes inactive rows)
     const existingKey = new Set(
       rows.map(r => `${String(r.ass_assDay||"").trim()}|${String(r.ass_empCode||"").trim()}`)
     );
 
     const items = [];
- 
-    days.forEach(day => {
-      const dayRows = rows.filter(r => String(r.ass_assDay || "").trim() === day);
+
+    eligibleDays.forEach(day => {
+      const dayRows = dayToRows.get(day) || [];
       if (!dayRows.length) return;
 
+      // Template for that day (prefer lead row, else any row)
       const template = dayRows.find(r => r.ass_leadEmp === true) || dayRows[0];
 
       addEmpCodes.forEach(empCode => {
         const key = `${day}|${empCode}`;
 
+        // If exists (even inactive): reactivate BUT ONLY on eligible days
         if (existingKey.has(key)) {
           items.push({
             ass_assCode: assCode,
@@ -2642,6 +3128,7 @@ function assignments_addEmployeesToGroup_(payload) {
           return;
         }
 
+        // Missing: create a full row based on that day’s template
         items.push({
           ass_assCode: assCode,
           ass_active: true,
