@@ -1,0 +1,4155 @@
+<!-- filename: viewAssignments.html -->
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+
+  <!-- Material Icons -->
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+  <style>
+    /* =========================
+      Base
+      ========================= */
+    body{
+      font-family: Arial, sans-serif;
+      margin: 0;
+      font-size: 16px;
+      background: #f3f4f6;
+    }
+
+    /* ===== Standard header strip (logo + title) ===== */
+    .page-top{
+      background:#fff;
+      border-bottom:1px solid #ddd;
+      padding:14px 16px 10px;
+    }
+    .page-top-inner{
+      max-width:1100px;
+      margin:0 auto;
+    }
+    .logo{
+      display:block;
+      margin:0 auto 10px auto;
+      max-width:220px;
+      height:auto;
+      cursor:pointer;
+    }
+    h1{
+      text-align:center;
+      font-size:24px;
+      margin:0;
+      padding:0;
+    }
+
+    /* =========================
+      App layout (sidebar + main)
+      ========================= */
+    .app{
+      display:grid;
+      grid-template-columns:auto 1fr;
+      height:100vh;
+    }
+    .main{
+      display:flex;
+      flex-direction:column;
+      overflow:hidden;
+    }
+
+    /* =========================
+      Sidebar: collapsible rail
+      - collapsed default: 64px
+      - expanded: 280px via body.sidebar-expanded
+      ========================= */
+    .sidebar{
+      background:#fff;
+      border-right:1px solid #ddd;
+      overflow:hidden;
+      width:64px;
+      transition: width 180ms ease;
+      -webkit-overflow-scrolling: touch;
+
+      /* ✅ Force black default inside sidebar (kills mobile "blue") */
+      color:#111;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body.sidebar-expanded .sidebar{ width:280px; }
+
+    .sidebar-inner{
+      display:flex;
+      flex-direction:column;
+      height:100%;
+    }
+
+    /* ===== Material icons always inherit color ===== */
+    .material-symbols-outlined{ color:inherit; }
+
+    /* ===== Sidebar header row with toggle ===== */
+    .sidebar-header{
+      display:flex;
+      align-items:center;
+      justify-content:center; /* collapsed */
+      padding:10px;
+      border-bottom:1px solid #eee;
+    }
+    body.sidebar-expanded .sidebar-header{ justify-content:flex-end; }
+
+    /* Toggle icon switching */
+    .sidebar-icon-close{ display:none; }
+    body.sidebar-expanded .sidebar-icon-open{ display:none; }
+    body.sidebar-expanded .sidebar-icon-close{ display:inline; }
+
+    /* =========================
+      Shared button reset (prevents iOS blue tint)
+      ========================= */
+    .sidebar button{
+      appearance:none;
+      -webkit-appearance:none;
+      font:inherit;
+      color:inherit;
+    }
+
+    /* Generic icon button (toggle) */
+    .icon-btn{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      border:none;
+      background:none;
+      cursor:pointer;
+      padding:6px;
+      border-radius:10px;
+    }
+    .icon-btn:hover{ background:#f1f3f5; }
+    .icon-btn .material-symbols-outlined{
+      font-size:28px;
+      line-height:1;
+    }
+
+    /* Collapsed-only week nav buttons (prev/this/next) */
+    .rail-week-actions{
+      order:10;
+      display:flex;
+      flex-direction:column;
+    }
+    body.sidebar-expanded .rail-week-actions{ display:none; }
+
+    /* =========================
+      Sidebar buttons
+      - Expanded: row buttons with labels
+      - Collapsed: square icon buttons
+      ========================= */
+
+    /* Base sidebar button */
+    .sidebar-item{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      width:100%;
+      height:44px;
+      padding:10px 14px;
+      box-sizing:border-box;
+      background:none;
+      border:none;
+      cursor:pointer;
+      text-align:left;
+      font-size:14px;
+      line-height:1;
+      border-radius:10px;
+      color:inherit;
+    }
+
+    /* Icon box (fixes centering + baseline drift) */
+    .sidebar-item .material-symbols-outlined{
+      width:22px;
+      height:22px;
+      min-width:22px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:22px;
+      line-height:22px;
+      overflow:hidden;
+    }
+
+    /* Label behaviour (expanded only) */
+    .sidebar-item .label{
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      opacity:0;
+      transform:translateX(-6px);
+      transition: opacity 120ms ease, transform 120ms ease;
+    }
+    body.sidebar-expanded .sidebar-item .label{
+      opacity:1;
+      transform:translateX(0);
+    }
+
+    /* Disabled state */
+    .sidebar-item:disabled{
+      opacity:0.55;
+      cursor:default;
+    }
+    .sidebar-item:disabled:hover{ background:none; }
+
+    /* Primary / secondary (Create + Return) — expanded row style */
+    .sidebar-item.primary,
+    .sidebar-item.secondary{
+      margin:6px 10px 0;
+      width:calc(100% - 20px);
+      justify-content:flex-start;
+      color:#fff; /* ✅ keep text & icons white */
+    }
+    .sidebar-item.primary{
+      background:#007bff;
+    }
+    .sidebar-item.primary:hover{ background:#0069d9; }
+
+    .sidebar-item.secondary{
+      background:#6c757d;
+    }
+    .sidebar-item.secondary:hover{ background:#5a6268; }
+
+    /* Refresh — expanded only (outlined like Today button) */
+    body.sidebar-expanded #refreshDataBtn{
+      margin:6px 10px 0;
+      width:calc(100% - 20px);
+      justify-content:flex-start;
+      border:1px solid #ddd;
+      background:#fff;
+    }
+    body.sidebar-expanded #refreshDataBtn:hover{ background:#f1f3f5; }
+
+    /* ---- Collapsed mode: hide labels + make buttons square ---- */
+    body:not(.sidebar-expanded) .sidebar-item .label{ display:none; }
+
+    /* All collapsed sidebar buttons that become square */
+    body:not(.sidebar-expanded) .rail-week-actions .sidebar-item,
+    body:not(.sidebar-expanded) .sidebar-inner > .sidebar-item{
+      width:44px;
+      height:44px;
+      padding:0;
+      margin:8px auto 0;
+      justify-content:center;
+      gap:0;
+      border:1px solid #ddd;
+      background:#fff;
+    }
+    body:not(.sidebar-expanded) .rail-week-actions .sidebar-item:hover,
+    body:not(.sidebar-expanded) .sidebar-inner > .sidebar-item:hover{
+      background:#f1f3f5;
+    }
+
+    /* Collapsed mode: primary/secondary stay coloured (override square white bg) */
+    body:not(.sidebar-expanded) .sidebar-item.primary{
+      background:#007bff;
+      border-color:transparent;
+    }
+    body:not(.sidebar-expanded) .sidebar-item.primary:hover{ background:#0069d9; }
+
+    body:not(.sidebar-expanded) .sidebar-item.secondary{
+      background:#6c757d;
+      border-color:transparent;
+    }
+    body:not(.sidebar-expanded) .sidebar-item.secondary:hover{ background:#5a6268; }
+
+    /* =========================
+      Sidebar expanded blocks (range text + mini calendar)
+      ========================= */
+    .sidebar-block{
+      display:none;
+      order:40;
+      padding:10px;
+    }
+    body.sidebar-expanded .sidebar-block{ display:block; }
+
+    /* Force action buttons to sit AFTER the mini calendar when expanded */
+    #refreshDataBtn{ order:50; }
+    #createBtn{ order:51; }
+    #returnBtn{ order:52; }
+
+    /* Week range text (expanded only) */
+    .sidebar-range{
+      text-align:center;
+      font-weight:700;
+      font-size:13px;
+      color:#333;
+      margin:2px 0 10px;
+      user-select:none;
+    }
+
+    /* Week nav row (expanded only) */
+    .sidebar-nav{
+      display:grid;
+      grid-template-columns:40px 1fr 40px;
+      gap:8px;
+      align-items:center;
+      margin-bottom:10px;
+    }
+    .sidebar-nav button{
+      height:34px;
+      border-radius:8px;
+      border:1px solid #ddd;
+      background:#fff;
+      cursor:pointer;
+      font-size:14px;
+      line-height:1;
+      color:inherit; /* ✅ ensure black text/icons */
+    }
+    .sidebar-nav button:hover{ background:#f1f3f5; }
+    .sidebar-nav .today{
+      font-weight:700;
+      font-size:13px;
+    }
+
+    /* ================= Mini Calendar (expanded only) ================= */
+    .mini-calendar{
+      border:1px solid #ddd;
+      border-radius:10px;
+      padding:10px;
+    }
+    .mini-header{
+      display:grid;
+      grid-template-columns:40px 1fr 40px;
+      align-items:center;
+      gap:6px;
+      margin-bottom:8px;
+    }
+    .mini-header button{
+      width:40px;
+      height:34px;
+      border-radius:8px;
+      border:1px solid #ddd;
+      background:#fff;
+      cursor:pointer;
+      font-size:16px;
+      line-height:1;
+      color:inherit; /* ✅ ensure black arrows */
+    }
+    .mini-header button:hover{ background:#f1f3f5; }
+
+    .mini-title{
+      font-size:16px;
+      text-align:center;
+      font-weight:700;
+      color:#333;
+      user-select:none;
+    }
+    .mini-weekdays{
+      display:grid;
+      grid-template-columns:repeat(7, 1fr);
+      gap:4px;
+      font-size:12px;
+      text-align:center;
+      color:#666;
+      margin-bottom:6px;
+      user-select:none;
+    }
+    .mini-weekdays div{
+      padding:4px 0;
+      font-weight:700;
+    }
+    .mini-grid{
+      display:grid;
+      grid-template-columns:repeat(7, 1fr);
+      gap:4px;
+      font-size:13px;
+      text-align:center;
+      user-select:none;
+    }
+    .mini-day{
+      padding:8px 0;
+      border-radius:8px;
+      cursor:pointer;
+    }
+    .mini-day:hover{ background:#e9ecef; }
+    .mini-day.in-week{ background: rgba(0,123,255,0.18); }
+    .mini-day.outside{ color:#9aa0a6; }
+    .mini-day.outside:hover{ background:#e9ecef; }
+    .mini-day.today{
+      background:#007bff;
+      color:#fff;
+      font-weight:700;
+    }
+    .mini-day.selected{
+      outline:2px solid #007bff;
+      outline-offset:-2px;
+      font-weight:700;
+    }
+
+    /* =========================
+      Calendar area
+      ========================= */
+    .calendar{
+      flex:1;
+      overflow:auto;
+      padding:16px;
+    }
+
+    /* ===== Week layout: two stacked grids (normal + night shifts) ===== */
+    .week-wrap{
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .week-grid{
+      display:grid;
+      grid-template-columns:repeat(7, 1fr);
+      gap:10px;
+    }
+
+    /* Normal day columns */
+    .day-col{
+      background:#fff;
+      border:1px solid #ddd;
+      border-radius:10px;
+      padding:6px;
+      min-height:140px;
+    }
+    .day-col h4{
+      margin:4px;
+      font-size:13px;
+      text-align:center;
+      color:#555;
+      user-select:none;
+    }
+
+    /* Night row columns */
+    .night-col{
+      background:#fff;
+      border:1px dashed rgba(0,0,0,0.15);
+      border-radius:10px;
+      padding:6px;
+    }
+    .overnight-title{
+      font-size:11px;
+      font-weight:700;
+      color:#666;
+      text-transform:uppercase;
+      letter-spacing:0.5px;
+      margin:2px 2px 6px;
+      user-select:none;
+    }
+    .night-stack{
+      display:flex;
+      flex-direction:column;
+      gap:0;
+    }
+
+    /* Lane slot rows (align overnight lanes) */
+    .lane-slot{
+      border:none;
+      outline:1px dashed rgba(0,0,0,0.08);
+      outline-offset:-1px;
+      border-radius:10px;
+
+      background:transparent;
+      padding:0;
+      margin:6px 0;
+      box-sizing:border-box;
+      overflow:visible;
+    }
+    .lane-slot:empty{
+      outline-color:transparent;
+      background:transparent;
+      padding:0;
+    }
+    .lane-slot .pill{
+      margin:0;
+      width:100%;
+    }
+
+    /* =========================
+      Pills
+      ========================= */
+    .pill{
+      border-radius:8px;
+      background:#e9ecef;
+      margin:6px 0;
+      cursor:pointer;
+      overflow:hidden;
+      font-size:13px;
+    }
+    .pill-header{ height:6px; }
+    .pill-body{ padding:6px 8px; }
+    .pill b{ font-weight:700; }
+
+    .type-bw .pill-header{ background:#007bff; }
+    .type-fs .pill-header{ background:#6f42c1; }
+    .type-training .pill-header{ background:#28a745; }
+    .type-absent .pill-header{ background:#dc3545; }
+
+    /* ================= Grouped Pills ================= */
+    .pill .group-title{
+      margin-bottom:6px;
+      line-height:1.25;
+    }
+    .pill .group-title .line{
+      display:block;
+      margin:1px 0;
+    }
+
+    /* Inline icons used in pill titles */
+    .pill .inline-icons{
+      display:inline-flex;
+      gap:4px;
+      margin-left:6px;
+      vertical-align:middle;
+    }
+    .pill .inline-icons .material-symbols-outlined{
+      font-size:16px;
+      line-height:1;
+      position:relative;
+      top:2px;
+    }
+
+    /* =========================
+      Pill title icon colours (match pill type)
+      ========================= */
+    .type-bw .inline-icons .material-symbols-outlined{ color:#007bff; }
+    .type-fs .inline-icons .material-symbols-outlined{ color:#6f42c1; }
+    .type-absent .inline-icons .material-symbols-outlined{ color:#dc3545; }
+    .type-training .inline-icons .material-symbols-outlined{ color:#28a745; }
+
+    .pill .inline-icons .material-symbols-outlined{
+      font-variation-settings: 'FILL' 1;
+    }
+
+    .pill .group-title .line.title-row{
+      display:flex;
+      align-items:center;
+      gap:8px;
+    }
+    .pill .group-title .line.title-row .title-text{
+      min-width:0;
+      flex:1 1 auto;
+    }
+    .pill .group-title .line.title-row .inline-icons{
+      margin-left:auto;
+      flex:0 0 auto;
+    }
+
+    .pill .subpill{
+      border:1px solid #e5e7eb;
+      border-radius:10px;
+      margin-top:8px;
+      overflow:hidden;
+      background:#fff;
+    }
+    .pill .subpill-bar{
+      position:relative;
+      height:10px;
+      background:#f3f4f6;
+      overflow:hidden;
+    }
+    .pill .subpill-bar::before{
+      content:"";
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      background-image: linear-gradient(
+        to right,
+        rgba(0,0,0,0.22) 0,
+        rgba(0,0,0,0.22) 1px,
+        transparent 1px,
+        transparent 100%
+      );
+      background-size: calc(100% / 24) 100%;
+      background-repeat: repeat;
+      background-position: 0 0;
+      transform: translateZ(0);
+      will-change: transform;
+      z-index:1;
+    }
+    .pill .subpill-bar::after{
+      content:"";
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      background: linear-gradient(
+        to right,
+        #f3f4f6 0 1px,
+        transparent 1px calc(100% - 1px),
+        #f3f4f6 calc(100% - 1px) 100%
+      );
+      z-index:2;
+    }
+    .pill .subpill-bar .fill{
+      position:absolute;
+      top:0;
+      bottom:0;
+      z-index:3;
+    }
+    .pill .subpill-body{
+      padding:8px 10px;
+      font-size:13px;
+      line-height:1.25;
+    }
+    .pill .subpill-body .emp{
+      font-weight:700;
+      margin-bottom:2px;
+    }
+    .pill .subpill-body .time{
+      color:#555;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================
+      Modal
+      ========================= */
+    .modal{
+      display:none;
+      position:fixed;
+      inset:0;
+      background:rgba(0,0,0,0.5);
+      z-index:3000;
+      justify-content:center;
+      align-items:center;
+    }
+    .modal-content{
+      background:#fff;
+      border-radius:12px;
+      padding:20px;
+      max-width:520px;
+      width:90%;
+    }
+    .modal-actions{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:10px;
+      margin-top:16px;
+    }
+    .modal-actions button{
+      padding:12px;
+      border-radius:8px;
+      border:none;
+      cursor:pointer;
+      font-size:14px;
+    }
+
+    /* Lead section disabled (no lead applicable) */
+    .lead-disabled{
+      opacity:0.55;
+      filter: grayscale(1);
+      pointer-events:none; /* disables the edit button too */
+    }
+    .lead-disabled .dvalue{
+      color:#666;
+    }
+
+    .btn-primary{ background:#007bff; color:#fff; }
+    .btn-danger{ background:#dc3545; color:#fff; }
+    .btn-secondary{ background:#6c757d; color:#fff; }
+
+    /* =========================
+      Quick edit UI (Group modal)
+      ========================= */
+    .modal-header-row{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:10px;
+      margin:0 0 8px;
+    }
+    .modal-header-row h3{
+      margin:0;
+      padding:0;
+      line-height:1.2;
+    }
+
+    .modal-quickedit-btn{
+      display:none;
+      align-items:center;
+      justify-content:center;
+      border:1px solid #ddd;
+      background:#fff;
+      border-radius:10px;
+      width:40px;
+      height:40px;
+      cursor:pointer;
+      flex:0 0 auto;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .modal-quickedit-btn:hover{ background:#f1f3f5; }
+    .modal-quickedit-btn .material-symbols-outlined{
+      font-size:22px;
+      line-height:1;
+    }
+    .modal-quickedit-btn.is-on{
+      border-color:#007bff;
+      box-shadow: 0 0 0 2px rgba(0,123,255,0.12) inset;
+    }
+
+    .dsubhead-row{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+
+    .inline-mini-iconbtn{
+      display:none;
+      align-items:center;
+      justify-content:center;
+      border:none;
+      background:none;
+      cursor:pointer;
+      padding:4px;
+      border-radius:8px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .inline-mini-iconbtn:hover{ background:#f1f3f5; }
+    .inline-mini-iconbtn .material-symbols-outlined{
+      font-size:20px;
+      line-height:1;
+    }
+
+    .support-li{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:2px 0;
+    }
+    .support-li .support-text{
+      min-width:0;
+      flex:1 1 auto;
+    }
+    .support-li .support-actions{
+      flex:0 0 auto;
+      display:flex;
+      align-items:center;
+      gap:6px;
+    }
+
+    /* Overlay modal (add/remove selection) */
+    .overlay-modal{
+      z-index:4000;
+    }
+    .overlay-modal .modal-content{
+      max-width:520px;
+    }
+
+    .pick-list{
+      margin:10px 0 0;
+      border:1px solid #e5e7eb;
+      border-radius:10px;
+      overflow:hidden;
+    }
+    .pick-row{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding:10px 12px;
+      border-bottom:1px solid #e5e7eb;
+      cursor:pointer;
+      user-select:none;
+    }
+    .pick-row:last-child{ border-bottom:none; }
+    .pick-row:hover{ background:#f8f9fa; }
+
+    .pick-row input{
+      width:18px;
+      height:18px;
+      flex:0 0 auto;
+    }
+    .pick-row .pick-name{
+      flex:1 1 auto;
+      min-width:0;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+
+    .overlay-actions{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:10px;
+      margin-top:16px;
+    }
+    .overlay-actions button{
+      padding:12px;
+      border-radius:8px;
+      border:none;
+      cursor:pointer;
+      font-size:14px;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:8px;
+    }
+
+    .btn-ok{ background:#007bff; color:#fff; }
+    .btn-ok:hover{ background:#0069d9; }
+
+    .btn-warn{ background:#dc3545; color:#fff; }
+    .btn-warn:hover{ background:#c82333; }
+
+    .btn-cancel{ background:#6c757d; color:#fff; }
+    .btn-cancel:hover{ background:#5a6268; }
+
+    .overlay-actions .span2{ grid-column:1 / span 2; }
+
+    .overlay-actions .material-symbols-outlined{
+      font-size:18px;
+      line-height:1;
+    }
+
+    /* =========================
+      Modal - section boxes + headings (mockup)
+      ========================= */
+    .modal-content{
+      max-height: 90vh;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .modal-section{
+      margin: 10px 0 0;
+    }
+
+    .modal-section-box{
+      position: relative;
+      border: 1px solid #bbb;
+      border-radius: 8px;
+      padding: 14px 12px 10px;
+      background: #fff;
+    }
+
+    .modal-section-legend{
+      position: absolute;
+      top: -9px;
+      left: 10px;
+      padding: 0 8px;
+      background: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      color: #8a8f98;
+      line-height: 18px;
+      user-select: none;
+    }
+
+    .dline{
+      margin: 6px 0;
+      line-height: 1.25;
+    }
+
+    .dvalue{
+      color: #007bff;
+      word-break: break-word;
+    }
+
+    .dna{
+      color: #666;
+    }
+
+    .dsubhead{
+      margin: 8px 0 4px;
+      font-weight: 700;
+    }
+
+    .dlist{
+      margin: 6px 0 0 18px;
+      padding: 0;
+      list-style-position: outside;
+    }
+
+    .dlist li{
+      margin: 3px 0;
+    }
+
+    .dlist.blue{
+      color: #007bff;
+    }
+
+    /* ===== Login prompt (standard) ===== */
+    #loginPrompt{
+      display:none;
+      text-align:center;
+      margin-top:60px;
+      padding:0 16px;
+    }
+    #loginPrompt button{
+      font-size:22px;
+      padding:20px 40px;
+      border-radius:10px;
+      border:none;
+      background:#007bff;
+      color:#fff;
+      cursor:pointer;
+      width:auto;
+      display:inline-block;
+    }
+    #loginPrompt button:active{ background:#0056b3; }
+
+    /* ===== Permission modal (standard) ===== */
+    #permissionModal .modal-content button{
+      margin-top:18px;
+      background:#6c757d;
+      color:#fff;
+      border:none;
+      padding:12px 25px;
+      border-radius:8px;
+      font-size:16px;
+      cursor:pointer;
+      width:auto;
+      display:inline-block;
+    }
+    #permissionModal .modal-content button:active{ background:#28a745; }
+  </style>
+</head>
+
+<body>
+
+  <!-- Shared Spinner -->
+  <?!= HtmlService.createHtmlOutputFromFile('sharedSpinner').getContent(); ?>
+
+  <!-- Shared Hamburger Menu -->
+  <?!= HtmlService.createHtmlOutputFromFile('sharedHamburgerMenu').getContent(); ?>
+
+  <!-- Session Expired -->
+  <div id="loginPrompt">
+    <h2>Session Expired</h2>
+    <button id="loginBtnPrompt" type="button">Click here to log in</button>
+  </div>
+
+  <!-- Main content -->
+  <div id="mainContent" style="display:none;">
+
+    <div class="page-top">
+      <div class="page-top-inner">
+        <img id="logoImg" class="logo" alt="Daracore Logo"
+             src="https://raw.githubusercontent.com/Daracore-Documents/Logo/main/Daracore%20Logo.jpg">
+        <h1>Assignments Calendar</h1>
+      </div>
+    </div>
+
+    <div class="app">
+
+      <!-- Sidebar (collapsible rail) -->
+      <aside class="sidebar" aria-label="Assignments sidebar">
+        <div class="sidebar-inner">
+
+          <!-- Toggle -->
+          <div class="sidebar-header">
+            <button id="sidebarToggleBtn" class="icon-btn" type="button" aria-label="Toggle sidebar">
+              <span class="material-symbols-outlined sidebar-icon-open">arrow_menu_open</span>
+              <span class="material-symbols-outlined sidebar-icon-close">arrow_menu_close</span>
+            </button>
+          </div>
+
+          <!-- Always-visible icon actions (collapsed-only) -->
+          <div class="rail-week-actions" aria-label="Collapsed week navigation">
+            <button id="prevBtnIcon" class="sidebar-item" type="button" aria-label="Previous week">
+              <span class="material-symbols-outlined">keyboard_arrow_left</span>
+              <span class="label">Previous week</span>
+            </button>
+
+            <button id="todayBtnIcon" class="sidebar-item" type="button" aria-label="This week">
+              <span class="material-symbols-outlined">today</span>
+              <span class="label">This week</span>
+            </button>
+
+            <button id="nextBtnIcon" class="sidebar-item" type="button" aria-label="Next week">
+              <span class="material-symbols-outlined">keyboard_arrow_right</span>
+              <span class="label">Next week</span>
+            </button>
+          </div>
+
+          <button id="createBtn" class="sidebar-item primary" type="button" aria-label="Create assignment">
+            <span class="material-symbols-outlined">assignment_add</span>
+            <span class="label">Create Assignment</span>
+          </button>
+
+          <button id="returnBtn" class="sidebar-item secondary" type="button" aria-label="Return to main menu">
+            <span class="material-symbols-outlined">home</span>
+            <span class="label">Return to Main Menu</span>
+          </button>
+
+          <button id="refreshDataBtn" class="sidebar-item" type="button" aria-label="Refresh data">
+            <span class="material-symbols-outlined">autorenew</span>
+            <span class="label">Refresh data</span>
+          </button>
+
+          <!-- Expanded-only content (range text + mini calendar + full nav row) -->
+          <div class="sidebar-block">
+
+            <!-- Week range text -->
+            <div class="sidebar-range" id="sidebarRangeText"></div>
+
+            <!-- Week nav row (expanded) -->
+            <div class="sidebar-nav" aria-label="Week navigation">
+              <button id="prevBtn" type="button" aria-label="Previous week">
+                <span class="material-symbols-outlined">keyboard_arrow_left</span>
+              </button>
+
+              <button id="todayBtn" class="today" type="button" aria-label="This week">
+                This week
+              </button>
+
+              <button id="nextBtn" type="button" aria-label="Next week">
+                <span class="material-symbols-outlined">keyboard_arrow_right</span>
+              </button>
+            </div>
+
+            <!-- Mini Calendar -->
+            <div class="mini-calendar">
+              <div class="mini-header">
+                <button id="miniPrevBtn" type="button" aria-label="Previous month">
+                  <span class="material-symbols-outlined">keyboard_arrow_left</span>
+                </button>
+
+                <div class="mini-title" id="miniMonthLabel"></div>
+
+                <button id="miniNextBtn" type="button" aria-label="Next month">
+                  <span class="material-symbols-outlined">keyboard_arrow_right</span>
+                </button>
+              </div>
+
+              <div class="mini-weekdays">
+                <div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div><div>Su</div>
+              </div>
+
+              <div class="mini-grid" id="miniGrid"></div>
+            </div>
+
+          </div><!-- /.sidebar-block -->
+
+        </div><!-- /.sidebar-inner -->
+      </aside>
+
+      <!-- Main -->
+      <div class="main">
+        <div class="calendar">
+          <div id="calendarHost"></div>
+        </div>
+      </div>
+
+    </div><!-- /.app -->
+
+  </div><!-- /#mainContent -->
+
+  <!-- Permission Modal -->
+  <div id="permissionModal" class="modal">
+    <div class="modal-content" style="text-align:center;">
+      <p>
+        You do not have permission to view this page
+        <br><br>
+        Click OK to go to the Main Menu
+      </p>
+      <button id="permissionOkBtn" type="button">OK</button>
+    </div>
+  </div>
+
+  <!-- Details Modal -->
+  <div class="modal" id="detailsModal">
+    <div class="modal-content">
+      <div class="modal-header-row">
+        <h3 id="detailsHeading">Assignment Details</h3>
+
+        <!-- Quick edit toggle (Group mode only, permission-gated in JS) -->
+        <button id="detailsQuickEditBtn" class="modal-quickedit-btn" type="button" aria-label="Toggle quick edit">
+          <span class="material-symbols-outlined">edit</span>
+        </button>
+      </div>
+      <div id="detailsBody"></div>
+
+      <div class="modal-actions" id="detailsActions">
+        <!-- ✅ Removed all Edit buttons -->
+
+        <!-- Individual cancel buttons (stubs for now) -->
+        <button class="btn-danger action-ind" id="cancelIndDayBtn" type="button">Cancel Individual (selected day)</button>
+        <button class="btn-danger action-ind" id="cancelIndAllBtn" type="button">Cancel Individual (all days)</button>
+
+        <!-- Group cancel buttons (stubs for now) -->
+        <button class="btn-danger action-grp" id="cancelGrpDayBtn" type="button">Cancel Group (selected day)</button>
+        <button class="btn-danger action-grp" id="cancelGrpAllBtn" type="button">Cancel Group (all days)</button>
+
+        <!-- Close -->
+        <button class="btn-secondary" id="closeModalBtn" type="button" style="grid-column:1/span 2;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Support Operatives Modal (overlay) -->
+  <div class="modal overlay-modal" id="addSupportModal">
+    <div class="modal-content">
+      <h3 style="margin:0 0 6px;">Add Support Operatives</h3>
+      <div class="dna" id="addSupportHint" style="margin-top:6px;">Loading employees…</div>
+      <div class="pick-list" id="addSupportList" style="display:none;"></div>
+
+      <div class="overlay-actions">
+        <button class="btn-ok" id="addSupportDayBtn" type="button">
+          <span class="material-symbols-outlined">person_add</span>
+          Selected Day
+        </button>
+        <button class="btn-ok" id="addSupportAllBtn" type="button">
+          <span class="material-symbols-outlined">group_add</span>
+          All Days
+        </button>
+        <button class="btn-cancel span2" id="addSupportCancelBtn" type="button">
+          <span class="material-symbols-outlined">close</span>
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Remove Support Operative Confirm Modal (overlay) -->
+  <div class="modal overlay-modal" id="removeSupportModal">
+    <div class="modal-content">
+      <h3 style="margin:0 0 6px;">Remove Support Operative</h3>
+      <div id="removeSupportText" style="margin-top:10px; line-height:1.3;"></div>
+
+      <div class="overlay-actions">
+        <button class="btn-warn" id="removeSupportDayBtn" type="button">
+          <span class="material-symbols-outlined">person_remove</span>
+          Selected Day
+        </button>
+        <button class="btn-warn" id="removeSupportAllBtn" type="button">
+          <span class="material-symbols-outlined">group_remove</span>
+          All Days
+        </button>
+        <button class="btn-cancel span2" id="removeSupportCancelBtn" type="button">
+          <span class="material-symbols-outlined">close</span>
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Lead Operative Modal (overlay) -->
+  <div class="modal overlay-modal" id="editLeadModal">
+    <div class="modal-content">
+      <h3 style="margin:0 0 6px;">Change Lead Operative</h3>
+      <div class="dna" id="editLeadHint" style="margin-top:6px;">Loading employees…</div>
+      <div class="pick-list" id="editLeadList" style="display:none;"></div>
+
+      <div class="overlay-actions">
+        <button class="btn-ok" id="editLeadDayBtn" type="button">
+          <span class="material-symbols-outlined">person_edit</span>
+          Selected Day
+        </button>
+        <button class="btn-ok" id="editLeadAllBtn" type="button">
+          <span class="material-symbols-outlined">person_edit</span>
+          All Days
+        </button>
+        <button class="btn-cancel span2" id="editLeadCancelBtn" type="button">
+          <span class="material-symbols-outlined">close</span>
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Primary Contact Modal (overlay) -->
+  <div class="modal overlay-modal" id="editPrimaryContactModal">
+    <div class="modal-content">
+      <h3 style="margin:0 0 6px;">Change Primary Contact</h3>
+      <div class="dna" id="editPrimaryHint" style="margin-top:6px;">Loading contacts…</div>
+      <div class="pick-list" id="editPrimaryList" style="display:none;"></div>
+
+      <div class="overlay-actions">
+        <button class="btn-ok" id="editPrimaryDayBtn" type="button">
+          <span class="material-symbols-outlined">person_edit</span>
+          Selected Day
+        </button>
+        <button class="btn-ok" id="editPrimaryAllBtn" type="button">
+          <span class="material-symbols-outlined">person_edit</span>
+          All Days
+        </button>
+        <button class="btn-cancel span2" id="editPrimaryCancelBtn" type="button">
+          <span class="material-symbols-outlined">close</span>
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Secondary Contacts Modal (overlay) -->
+  <div class="modal overlay-modal" id="addSecondaryContactsModal">
+    <div class="modal-content">
+      <h3 style="margin:0 0 6px;">Add Secondary Contacts</h3>
+      <div class="dna" id="addSecondaryHint" style="margin-top:6px;">Loading contacts…</div>
+      <div class="pick-list" id="addSecondaryList" style="display:none;"></div>
+
+      <div class="overlay-actions">
+        <button class="btn-ok" id="addSecondaryDayBtn" type="button">
+          <span class="material-symbols-outlined">person_add</span>
+          Selected Day
+        </button>
+        <button class="btn-ok" id="addSecondaryAllBtn" type="button">
+          <span class="material-symbols-outlined">group_add</span>
+          All Days
+        </button>
+        <button class="btn-cancel span2" id="addSecondaryCancelBtn" type="button">
+          <span class="material-symbols-outlined">close</span>
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Remove Secondary Contact Confirm Modal (overlay) -->
+  <div class="modal overlay-modal" id="removeSecondaryContactModal">
+    <div class="modal-content">
+      <h3 style="margin:0 0 6px;">Remove Secondary Contact</h3>
+      <div id="removeSecondaryText" style="margin-top:10px; line-height:1.3;"></div>
+
+      <div class="overlay-actions">
+        <button class="btn-warn" id="removeSecondaryDayBtn" type="button">
+          <span class="material-symbols-outlined">person_remove</span>
+          Selected Day
+        </button>
+        <button class="btn-warn" id="removeSecondaryAllBtn" type="button">
+          <span class="material-symbols-outlined">group_remove</span>
+          All Days
+        </button>
+        <button class="btn-cancel span2" id="removeSecondaryCancelBtn" type="button">
+          <span class="material-symbols-outlined">close</span>
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+<script>
+/* =========================================================
+   IMPORTANT:
+   - sharedHamburgerMenu declares "$"
+   - therefore DO NOT declare "$" in this file.
+   ========================================================= */
+
+/* =========================
+   Tiny DOM helpers (no $)
+   ========================= */
+const byId = (id) => document.getElementById(id);
+const showEl = (idOrEl) => {
+  const el = (typeof idOrEl === 'string') ? byId(idOrEl) : idOrEl;
+  if (el) el.style.display = 'block';
+};
+const hideEl = (idOrEl) => {
+  const el = (typeof idOrEl === 'string') ? byId(idOrEl) : idOrEl;
+  if (el) el.style.display = 'none';
+};
+const showFlex = (id) => { const el = byId(id); if (el) el.style.display = 'flex'; };
+
+/* =========================
+   Safe nav
+   ========================= */
+const caSafeNav = (page, qs) =>
+  google.script.run.withSuccessHandler(url => {
+    const q = qs ? ("&" + qs.replace(/^\?/, "")) : "";
+    const dest = url + "?page=" + page + q;
+    try { window.top.location.href = dest; }
+    catch { window.location.href = dest; }
+  }).getWebAppUrl();
+
+/* =========================
+   Standard session/permission handling
+   ========================= */
+const PAGE_PERMISSION_KEY = 'assignments';
+let currentUser = '';
+let currentPermissions = {};
+
+function showLoginPrompt_(){
+  try { toggleSpinner(false); } catch(e) {}
+  hideEl('mainContent');
+  hideEl('permissionModal');
+  showEl('loginPrompt');
+}
+
+function showPermissionModal_(){
+  hideEl('mainContent');
+  hideEl('loginPrompt');
+  showFlex('permissionModal');
+}
+
+function setLoading(on){
+  try { toggleSpinner(!!on); } catch(e) {}
+}
+
+/* =========================
+   State
+   ========================= */
+let ASSIGNMENTS = [];
+let selectedDate = new Date();
+let miniMonth = null;
+
+let pendingLoadTimer = null;
+
+let CACHE = {
+  startYmd: '',
+  endYmd: '',
+  loadedAt: 0,
+  rows: []
+};
+
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+/* =========================
+   Helpers (dates)
+   ========================= */
+const pad2 = n => String(n).padStart(2,'0');
+const toYmd = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const addDays = (d,n)=>{ const x=new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate()+n); return x; };
+
+function startOfWeekMonday(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const js = x.getDay();
+  const mondayIndex = (js + 6) % 7;
+  x.setDate(x.getDate() - mondayIndex);
+  return x;
+}
+function startOfMonth(d){ return new Date(d.getFullYear(), d.getMonth(), 1); }
+function endOfMonth(d){ return new Date(d.getFullYear(), d.getMonth() + 1, 0); }
+function formatHumanDate(d){
+  return d.toLocaleDateString(undefined, { weekday:'short', day:'2-digit', month:'short' });
+}
+function formatMonthLabel(d){
+  return d.toLocaleDateString(undefined, { month:'long', year:'numeric' });
+}
+
+function formatDayHeadingFromYmd_(ymd){
+  if (!ymd) return 'N/A';
+  const d = fromYmd(ymd);
+  return d.toLocaleDateString(undefined, { weekday:'short', day:'2-digit', month:'short', year:'numeric' });
+}
+
+function assTypeClass(type){
+  const t = String(type || '');
+  if (t === 'Builders Works') return 'type-bw';
+  if (t === 'Fire Stopping') return 'type-fs';
+  if (t === 'Training Course') return 'type-training';
+  if (t.startsWith('Absent')) return 'type-absent';
+  return '';
+}
+
+function pillTitleIconsHtml_(assType){
+  const t = String(assType || '').trim();
+  if (!t) return '';
+
+  const icon = (name) =>
+    `<span class="material-symbols-outlined" aria-hidden="true">${escHtml_(name)}</span>`;
+
+  const wrap = (innerHtml) =>
+    `<span class="inline-icons" title="${escHtml_(t)}" aria-label="${escHtml_(t)}">${innerHtml}</span>`;
+
+  if (t === 'Builders Works') return wrap(icon('engineering'));
+  if (t === 'Fire Stopping') return wrap(icon('mode_heat'));
+  if (t === 'Training Course') return wrap(icon('school'));
+
+  if (t === 'Absent (Authorised)')  return wrap(icon('person_off'));
+  if (t === 'Absent (Unauthorised)') return wrap(icon('person_off'));
+  if (t === 'Absent (Sick)')        return wrap(icon('sick'));
+  if (t === 'Absent (Holiday)')     return wrap(icon('flight'));
+
+  return '';
+}
+
+function pillSecondLine_(group, leadRow){
+  const assType = String(group?.ass_assType || '').trim();
+
+  if (assType === 'Training Course') {
+    const course = String(leadRow?.ass_courseType || '').trim();
+    return { label: 'Training', value: course || 'N/A' };
+  }
+
+  if (assType.startsWith('Absent')) {
+    return { label: '', value: assType || 'N/A' };
+  }
+
+  const proj = String(group?.ass_projName || '').trim() || 'N/A';
+  return { label: 'Project', value: proj };
+}
+
+/* =========================
+   Parsing helpers
+   ========================= */
+function normalizeToYmd(dateLike){
+  if (!dateLike) return '';
+  if (dateLike instanceof Date && !isNaN(dateLike.getTime())) {
+    return toYmd(dateLike);
+  }
+  const s = String(dateLike).trim();
+  if (!s) return '';
+
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+
+  m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) return toYmd(d);
+
+  return '';
+}
+
+function crossesMidnightRow_(r){
+  const st = normalizeToYmd(r?.ass_stDate);
+  const fi = normalizeToYmd(r?.ass_fiDate);
+  return !!(st && fi && fi !== st);
+}
+
+function makeOvernightPartBRow_(r){
+  const clone = Object.assign({}, r);
+  clone.__overnightPart = 'B';
+  clone.__overnightOrigSt = normTimeHHMM(r?.ass_stTime) || '';
+  clone.__overnightOrigFi = normTimeHHMM(r?.ass_fiTime) || '';
+  return clone;
+}
+
+function isActiveRow(val){
+  if (val === undefined || val === null || val === '') return true;
+  if (val === true) return true;
+  if (val === false) return false;
+
+  const s = String(val).trim().toLowerCase();
+  if (['true','yes','y','1','on','checked'].includes(s)) return true;
+  if (['false','no','n','0','off',''].includes(s)) return false;
+  return Boolean(val);
+}
+
+function timeToMins_(hhmm){
+  const s = String(hhmm || '').trim();
+  const m = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return NaN;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return NaN;
+  return hh * 60 + mm;
+}
+
+function clamp_(v, a, b){
+  v = Number(v);
+  if (!Number.isFinite(v)) return a;
+  return Math.max(a, Math.min(b, v));
+}
+
+function normTimeHHMM(t){
+  if (!t) return '';
+  const s = String(t).trim();
+  const m = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return s;
+  return `${pad2(Number(m[1]))}:${m[2]}`;
+}
+
+function barFillHtml_(startHHMM, finishHHMM, crossesMidnight, color){
+  const st = timeToMins_(startHHMM);
+  const fi = timeToMins_(finishHHMM);
+
+  if (!Number.isFinite(st) || !Number.isFinite(fi)) {
+    return `<div class="subpill-bar"><div class="fill" style="left:0;width:0;background:${color};"></div></div>`;
+  }
+
+  const startMin = clamp_(st, 0, 1440);
+  const endMin = crossesMidnight ? 1440 : clamp_(fi, 0, 1440);
+
+  const snap = (mins) => Math.round(mins / 30) * 30;
+  const s2 = clamp_(snap(startMin), 0, 1440);
+  const e2 = clamp_(snap(endMin),   0, 1440);
+
+  const leftPct2  = (s2 / 1440) * 100;
+  const widthPct2 = Math.max(0, ((e2 - s2) / 1440) * 100);
+
+  return `
+    <div class="subpill-bar">
+      <div class="fill" style="left:${leftPct2}%; width:${widthPct2}%; background:${color};"></div>
+    </div>
+  `;
+}
+
+function pillColorForAssType_(assType){
+  const t = String(assType || '');
+  if (t === 'Builders Works') return '#007bff';
+  if (t === 'Fire Stopping') return '#6f42c1';
+  if (t === 'Training Course') return '#28a745';
+  if (t.startsWith('Absent')) return '#dc3545';
+  return '#6c757d';
+}
+
+function asArrayMaybe(val){
+  if (val === undefined || val === null) return [];
+  if (Array.isArray(val)) return val.filter(x => x !== null && x !== undefined && String(x).trim() !== '');
+  const s = String(val).trim();
+  if (!s) return [];
+  return s.split(/[\n,]+/g).map(x => x.trim()).filter(Boolean);
+}
+
+function fmtDateDMY(ymd){
+  const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(ymd || '').trim();
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+function fmtDateTimeDMY(ymd, hhmm){
+  const d = fmtDateDMY(ymd);
+  const t = normTimeHHMM(hhmm);
+  return `${d} ${t}`.trim();
+}
+
+function truthy_(val){
+  if (val === true) return true;
+  if (val === false) return false;
+  const s = String(val ?? '').trim().toLowerCase();
+  return ['true','yes','y','1','on','checked'].includes(s);
+}
+
+function escHtml_(s){
+  return String(s ?? '')
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
+}
+
+function displayMobile_(raw){
+  let s = String(raw ?? '').trim();
+  if (!s) return '';
+  if (s.startsWith("'")) s = s.slice(1);
+  if (s.toUpperCase() === 'NA') return '';
+  return s;
+}
+
+function zipSecondaryContacts_(idsArr, namesArr, mobsArr){
+  const ids = Array.isArray(idsArr) ? idsArr : (idsArr ? [idsArr] : []);
+  const names = Array.isArray(namesArr) ? namesArr : (namesArr ? [namesArr] : []);
+  const mobs = Array.isArray(mobsArr) ? mobsArr : (mobsArr ? [mobsArr] : []);
+
+  const n = Math.max(ids.length, names.length, mobs.length);
+  const out = [];
+
+  for (let i = 0; i < n; i++){
+    const id = String(ids[i] ?? '').trim();
+    const name = String(names[i] ?? '').trim();
+    const mobile = String(mobs[i] ?? '').trim() || 'NA';
+
+    if (!id || !name) continue;
+    out.push({ id, name, mobile });
+  }
+  return out;
+}
+
+
+/* =========================
+   Data load (server)
+   ========================= */
+function fromYmd(ymd){
+  const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return new Date();
+  return new Date(Number(m[1]), Number(m[2])-1, Number(m[3]));
+}
+
+function handleSessionExpired_(){
+  localStorage.removeItem('sessionToken');
+  localStorage.removeItem('spinnerMode');
+  showLoginPrompt_();
+}
+
+function monthStartYmd(d){
+  return toYmd(new Date(d.getFullYear(), d.getMonth(), 1));
+}
+function monthEndYmd(d){
+  return toYmd(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+}
+function addMonths(d, m){
+  return new Date(d.getFullYear(), d.getMonth() + m, 1);
+}
+
+function cachedWindowForDate_(d){
+  const prev = addMonths(d, -1);
+  const next = addMonths(d,  1);
+  return {
+    startYmd: monthStartYmd(prev),
+    endYmd:   monthEndYmd(next)
+  };
+}
+
+function cacheIsFresh_(){
+  return CACHE.loadedAt && (Date.now() - CACHE.loadedAt) < CACHE_TTL_MS;
+}
+
+function cacheCovers_(startYmd, endYmd){
+  if (!CACHE.startYmd || !CACHE.endYmd) return false;
+  return (CACHE.startYmd <= startYmd) && (CACHE.endYmd >= endYmd);
+}
+
+function refreshButtonSetLoading_(on){
+  const b = byId('refreshDataBtn');
+  if (!b) return;
+  b.disabled = !!on;
+  b.style.opacity = on ? '0.6' : '1';
+}
+
+function requestRange(startYmd, endYmd, cb){
+  const token = localStorage.getItem('sessionToken');
+  if (!token) {
+    CACHE = { startYmd:'', endYmd:'', loadedAt:0, rows:[] };
+    ASSIGNMENTS = [];
+    cb && cb({ ok:true, rows: [] });
+    return;
+  }
+
+  if (cacheIsFresh_() && cacheCovers_(startYmd, endYmd)) {
+    ASSIGNMENTS = CACHE.rows || [];
+    cb && cb({ ok:true, rows: ASSIGNMENTS, cached: true });
+    return;
+  }
+
+  const win = cachedWindowForDate_(selectedDate);
+
+  setLoading(true);
+  refreshButtonSetLoading_(true);
+
+  google.script.run
+    .withSuccessHandler(res => {
+      setLoading(false);
+      refreshButtonSetLoading_(false);
+
+      if (!res || res.error) {
+        const err = res?.error || 'Unknown error';
+        console.error('assignments_getCalendarRange error:', err);
+
+        if (err === 'NO_PERMISSION' || err === 'Invalid session' || err === 'Session error') {
+          handleSessionExpired_();
+          return;
+        }
+
+        ASSIGNMENTS = (CACHE.rows || []);
+        cb && cb(res || { error: err });
+        return;
+      }
+
+      const rows = Array.isArray(res.rows) ? res.rows : [];
+
+      CACHE = {
+        startYmd: win.startYmd,
+        endYmd: win.endYmd,
+        loadedAt: Date.now(),
+        rows
+      };
+      ASSIGNMENTS = rows;
+
+      cb && cb({ ok:true, rows, cached: false });
+    })
+    .withFailureHandler(err => {
+      setLoading(false);
+      refreshButtonSetLoading_(false);
+      console.error('assignments_getCalendarRange failure:', err);
+
+      ASSIGNMENTS = (CACHE.rows || []);
+      cb && cb({ error: 'Failed to load assignments' });
+    })
+    .assignments_getCalendarRange({
+      token,
+      startYmd: toYmd(addDays(fromYmd(win.startYmd), -1)),
+      endYmd: win.endYmd
+    });
+}
+
+function loadForWeek(){
+  if (pendingLoadTimer) clearTimeout(pendingLoadTimer);
+  pendingLoadTimer = setTimeout(() => {
+    pendingLoadTimer = null;
+
+    const ws = startOfWeekMonday(selectedDate);
+    requestRange(toYmd(ws), toYmd(addDays(ws, 6)), () => {
+      renderAll();
+    });
+  }, 60);
+}
+
+/* =========================
+   Rendering (week only)
+   ========================= */
+function renderAll(){
+  renderHeaderTitle();
+  renderMiniCalendar();
+  renderWeek();
+}
+
+function renderHeaderTitle(){
+  const ws = startOfWeekMonday(selectedDate);
+  const we = addDays(ws, 6);
+
+  const left  = ws.toLocaleDateString(undefined, { day:'2-digit', month:'short' });
+  const right = we.toLocaleDateString(undefined, { day:'2-digit', month:'short', year:'numeric' });
+
+  const side = byId('sidebarRangeText');
+  if (side) side.textContent = `${left} – ${right}`;
+}
+
+/* =========================
+   Mobile sidebar drawer
+   ========================= */
+const toggleSidebar = () => {
+  document.body.classList.toggle('sidebar-expanded');
+};
+
+byId('sidebarToggleBtn')?.addEventListener('click', toggleSidebar);
+
+if (window.innerWidth < 900) {
+  document.body.classList.remove('sidebar-expanded');
+} else {
+  document.body.classList.add('sidebar-expanded');
+}
+
+/* =========================
+   Mini calendar
+   ========================= */
+function ensureMiniMonth(){
+  if (!miniMonth) miniMonth = startOfMonth(selectedDate);
+}
+
+function renderMiniCalendar(){
+  ensureMiniMonth();
+
+  const grid = byId('miniGrid');
+  const label = byId('miniMonthLabel');
+  if (!grid || !label) return;
+
+  label.textContent = formatMonthLabel(miniMonth);
+  grid.innerHTML = '';
+
+  const first = new Date(miniMonth.getFullYear(), miniMonth.getMonth(), 1);
+  const last  = endOfMonth(miniMonth);
+
+  const daysInMonth = last.getDate();
+  const firstDow = (first.getDay() + 6) % 7;
+
+  const weeksNeeded = Math.ceil((firstDow + daysInMonth) / 7);
+  const totalCells = (weeksNeeded === 6) ? 42 : 35;
+
+  const gridStart = addDays(first, -firstDow);
+
+  const ws = startOfWeekMonday(selectedDate);
+  const we = addDays(ws, 6);
+  const wsY = toYmd(ws);
+  const weY = toYmd(we);
+
+  const todayY = toYmd(new Date());
+  const selectedY = toYmd(selectedDate);
+
+  for (let i = 0; i < totalCells; i++){
+    const d = addDays(gridStart, i);
+    const y = toYmd(d);
+
+    const cell = document.createElement('div');
+    cell.className = 'mini-day';
+    cell.textContent = String(d.getDate());
+
+    if (d.getMonth() !== miniMonth.getMonth()) cell.classList.add('outside');
+    if (y >= wsY && y <= weY) cell.classList.add('in-week');
+    if (y === todayY) cell.classList.add('today');
+    if (y === selectedY) cell.classList.add('selected');
+
+    cell.addEventListener('click', () => {
+      selectedDate = d;
+      miniMonth = startOfMonth(d);
+      loadForWeek();
+    });
+
+    grid.appendChild(cell);
+  }
+}
+
+/* =========================
+   Grouping helpers
+   ========================= */
+/* (UNCHANGED: your grouping + lane code) */
+
+function groupsForDaySplit_(ymd){
+  const normalMap = new Map();
+  const overnightMap = new Map();
+
+  const put = (map, a, rowObj, keyOverride) => {
+    const code = String(a.ass_assCode || '').trim();
+    const day  = String(a.ass_assDay  || '').trim();
+    if (!code) return;
+
+    const key = keyOverride || `${code}|${day}`;
+
+    if (!map.has(key)) {
+      map.set(key, {
+        key,
+        ass_assCode: code,
+        ass_assDay: day,
+        ass_assType: a.ass_assType || '',
+        ass_projName: a.ass_projName || '',
+        stDate: normalizeToYmd(a.ass_stDate) || '',
+        rows: []
+      });
+    }
+    map.get(key).rows.push(rowObj);
+  };
+
+  for (const a of ASSIGNMENTS) {
+    if (!a) continue;
+    if (!isActiveRow(a.ass_active)) continue;
+
+    const stYmd = normalizeToYmd(a.ass_stDate);
+    const fiYmd = normalizeToYmd(a.ass_fiDate);
+    if (!stYmd) continue;
+
+    const isOvernight = crossesMidnightRow_(a);
+
+    if (!isOvernight) {
+      if (stYmd === ymd) put(normalMap, a, a);
+      continue;
+    }
+
+    if (stYmd === ymd) {
+      const rowA = Object.assign({}, a, { __overnightPart: 'A' });
+      put(overnightMap, a, rowA, `${String(a.ass_assCode||'').trim()}|${stYmd}`);
+    }
+
+    if (fiYmd === ymd) {
+      const rowB = makeOvernightPartBRow_(a);
+      put(overnightMap, a, rowB, `${String(a.ass_assCode||'').trim()}|${stYmd}`);
+    }
+  }
+
+  const sortGroupRows = (g) => {
+    g.rows.sort((x,y) => {
+      const xl = truthy_(x.ass_leadEmp) ? 0 : 1;
+      const yl = truthy_(y.ass_leadEmp) ? 0 : 1;
+      if (xl !== yl) return xl - yl;
+      return String(x.ass_empName || '').localeCompare(String(y.ass_empName || ''), undefined, { sensitivity:'base' });
+    });
+  };
+
+  const sortGroups = (groups, overnight=false) => {
+    groups.forEach(sortGroupRows);
+
+    groups.sort((ga, gb) => {
+      const minsOf = (r) => {
+        if (overnight && r && r.__overnightPart === 'B') return 0;
+        return timeToMins_(normTimeHHMM(r.ass_stTime));
+      };
+
+      const aMins = ga.rows.map(minsOf).filter(Number.isFinite);
+      const bMins = gb.rows.map(minsOf).filter(Number.isFinite);
+
+      const aKey = aMins.length ? Math.min(...aMins) : 99999;
+      const bKey = bMins.length ? Math.min(...bMins) : 99999;
+
+      if (aKey !== bKey) return aKey - bKey;
+      return String(ga.ass_assCode).localeCompare(String(gb.ass_assCode));
+    });
+
+    return groups;
+  };
+
+  return {
+    normal: sortGroups(Array.from(normalMap.values()), false),
+    overnight: sortGroups(Array.from(overnightMap.values()), true)
+  };
+}
+
+function laneKey_(group){
+  const code = String(group?.ass_assCode || '').trim();
+  const st   = String(group?.stDate || '').trim();
+  return `${code}|${st}`;
+}
+
+function calcOvernightLanesForWeek_(weekStartDate){
+  const laneOfKey = new Map();
+  const lanesUsed = Array.from({length: 7}, () => new Set());
+  let maxLanes = 0;
+
+  const dayIndexFromYmd = (ymd) => {
+    const d = fromYmd(ymd);
+    const ws = new Date(weekStartDate.getFullYear(), weekStartDate.getMonth(), weekStartDate.getDate());
+    const diffDays = Math.round((d - ws) / (24*60*60*1000));
+    return diffDays;
+  };
+
+  const nightObjs = [];
+  const wsYmd = toYmd(weekStartDate);
+  const weYmd = toYmd(addDays(weekStartDate, 6));
+
+  for (const a of ASSIGNMENTS) {
+    if (!a) continue;
+    if (!isActiveRow(a.ass_active)) continue;
+    if (!crossesMidnightRow_(a)) continue;
+
+    const stYmd = normalizeToYmd(a.ass_stDate);
+    const fiYmd = normalizeToYmd(a.ass_fiDate);
+    if (!stYmd || !fiYmd) continue;
+
+    if (fiYmd < wsYmd || stYmd > weYmd) continue;
+
+    const startIdx = dayIndexFromYmd(stYmd);
+    const endIdx   = dayIndexFromYmd(fiYmd);
+
+    const touches =
+      (startIdx >= 0 && startIdx <= 6) ||
+      (endIdx >= 0 && endIdx <= 6);
+    if (!touches) continue;
+
+    const code = String(a.ass_assCode || '').trim();
+    if (!code || !stYmd) continue;
+
+    const key = `${code}|${stYmd}`;
+    const stM = timeToMins_(normTimeHHMM(a.ass_stTime));
+    const sortKeyMins = Number.isFinite(stM) ? stM : 99999;
+
+    nightObjs.push({ key, startIdx, endIdx, sortKeyMins });
+  }
+
+  const merged = new Map();
+  for (const o of nightObjs) {
+    if (!merged.has(o.key)) {
+      merged.set(o.key, { ...o });
+      continue;
+    }
+    const cur = merged.get(o.key);
+    cur.sortKeyMins = Math.min(cur.sortKeyMins, o.sortKeyMins);
+    cur.startIdx = (cur.startIdx >= 0 && cur.startIdx <= 6) ? cur.startIdx : o.startIdx;
+    cur.endIdx   = (cur.endIdx   >= 0 && cur.endIdx   <= 6) ? cur.endIdx   : o.endIdx;
+  }
+
+  const list = Array.from(merged.values());
+
+  list.sort((a,b) => {
+    const aStart = (a.startIdx >= 0 && a.startIdx <= 6) ? a.startIdx : 99;
+    const bStart = (b.startIdx >= 0 && b.startIdx <= 6) ? b.startIdx : 99;
+    if (aStart !== bStart) return aStart - bStart;
+    if (a.sortKeyMins !== b.sortKeyMins) return a.sortKeyMins - b.sortKeyMins;
+    return String(a.key).localeCompare(String(b.key));
+  });
+
+  const reserveLaneIfFree = (idx, lane) => {
+    if (idx < 0 || idx > 6) return true;
+    if (lanesUsed[idx].has(lane)) return false;
+    lanesUsed[idx].add(lane);
+    return true;
+  };
+
+  for (const o of list) {
+    if (laneOfKey.has(o.key)) continue;
+
+    const idxA = (o.startIdx >= 0 && o.startIdx <= 6) ? o.startIdx : null;
+    const idxB = (o.endIdx   >= 0 && o.endIdx   <= 6) ? o.endIdx   : null;
+
+    let lane = 0;
+    while (true) {
+      const okA = (idxA === null) ? true : !lanesUsed[idxA].has(lane);
+      const okB = (idxB === null) ? true : !lanesUsed[idxB].has(lane);
+      if (okA && okB) break;
+      lane++;
+    }
+
+    laneOfKey.set(o.key, lane);
+    if (idxA !== null) reserveLaneIfFree(idxA, lane);
+    if (idxB !== null) reserveLaneIfFree(idxB, lane);
+
+    maxLanes = Math.max(maxLanes, lane + 1);
+  }
+
+  return { laneOfKey, maxLanes };
+}
+
+/* =========================
+   Pill renderer
+   ========================= */
+/* (UNCHANGED: your makeGroupedPill code) */
+
+function makeGroupedPill(group, clickedYmd){
+  const assType = group.ass_assType || '';
+  const cssClass = assTypeClass(assType);
+  const color = pillColorForAssType_(assType);
+
+  const leadRow = group.rows.find(r => truthy_(r.ass_leadEmp)) || null;
+  const groupOpenRow = leadRow || group.rows[0] || null;
+
+  const p = document.createElement('div');
+  p.className = `pill ${cssClass}`;
+
+  const code = String(group.ass_assCode || '').trim() || 'N/A';
+  const iconsHtml = pillTitleIconsHtml_(assType);
+  const second = pillSecondLine_(group, leadRow);
+
+  const secondLineHtml = second.label
+    ? `<span class="line"><b>${escHtml_(second.label)}:</b> ${escHtml_(second.value)}</span>`
+    : `<span class="line">${escHtml_(second.value)}</span>`;
+
+  const subsHtml = group.rows.map((r, idx) => {
+    const emp = String(r.ass_empName || '').trim() || 'N/A';
+
+    let stT = normTimeHHMM(r.ass_stTime) || '';
+    let fiT = normTimeHHMM(r.ass_fiTime) || '';
+
+    const stDate = normalizeToYmd(r.ass_stDate);
+    const fiDate = normalizeToYmd(r.ass_fiDate);
+    let crosses = (fiDate && stDate && fiDate !== stDate);
+
+    let barStT = stT;
+    let barFiT = fiT;
+    let textStT = stT;
+    let textFiT = fiT;
+
+    if (r && r.__overnightPart === 'B') {
+      barStT = '00:00';
+      barFiT = (r.__overnightOrigFi || fiT || '');
+
+      textStT = (r.__overnightOrigSt || stT || '');
+      textFiT = (r.__overnightOrigFi || fiT || '');
+
+      crosses = false;
+    }
+
+    return `
+      <div class="subpill" data-idx="${idx}">
+        ${barFillHtml_(barStT, barFiT, crosses, color)}
+        <div class="subpill-body">
+          <div class="emp">${escHtml_(emp)}</div>
+          <div class="time">${escHtml_(textStT)} - ${escHtml_(textFiT)}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  p.innerHTML = `
+    <div class="pill-lead-hit">
+      <div class="pill-header"></div>
+      <div class="pill-body">
+        <div class="group-title">
+          <span class="line title-row">
+            <span class="title-text"><b>Assignment:</b> ${escHtml_(code)}</span>
+            ${iconsHtml}
+          </span>
+          ${secondLineHtml}
+        </div>
+      </div>
+    </div>
+
+    <div class="pill-body">
+      ${subsHtml}
+    </div>
+  `;
+
+  const leadHit = p.querySelector('.pill-lead-hit');
+  if (leadHit) {
+    leadHit.addEventListener('click', (e) => {
+      e.stopPropagation();
+      try {
+        if (!groupOpenRow) return;
+        openDetails(groupOpenRow, 'grp', clickedYmd);
+      } catch (err) {
+        console.error('openDetails (group) failed:', err);
+        alert('Could not open details (see console).');
+      }
+    });
+  }
+
+  const subpills = Array.from(p.querySelectorAll('.subpill[data-idx]'));
+  subpills.forEach(sp => {
+    sp.addEventListener('click', (e) => {
+      e.stopPropagation();
+      try {
+        const idx = Number(sp.dataset.idx);
+        const row = Number.isInteger(idx) ? (group.rows[idx] || null) : null;
+        if (!row) return;
+        openDetails(row, 'ind', clickedYmd);
+      } catch (err) {
+        console.error('openDetails (ind) failed:', err);
+        alert('Could not open details (see console).');
+      }
+    });
+  });
+  p.addEventListener('click', (e) => {
+    try {
+      // if user clicked a subpill, let its handler win
+      if (e.target && e.target.closest && e.target.closest('.subpill')) return;
+      // otherwise open group details
+      if (!groupOpenRow) return;
+      openDetails(groupOpenRow, 'grp', clickedYmd);
+    } catch (err) {
+      console.error('openDetails (pill fallback) failed:', err);
+    }
+  });
+  return p;
+}
+
+/* =========================
+   Week view renderer (with lanes)
+   ========================= */
+/* (UNCHANGED: your renderWeek + applyNightLaneSlots_) */
+
+function renderWeek(){
+  const host = byId('calendarHost');
+  if (!host) return;
+  host.innerHTML = '';
+
+  const ws = startOfWeekMonday(selectedDate);
+  const { laneOfKey, maxLanes } = calcOvernightLanesForWeek_(ws);
+
+  const dayMeta = [];
+  let anyOvernightThisWeek = false;
+
+  for (let d = 0; d < 7; d++) {
+    const day = addDays(ws, d);
+    const ymd = toYmd(day);
+    const split = groupsForDaySplit_(ymd);
+
+    const hasNormal = !!(split.normal && split.normal.length);
+    const hasNight  = !!(split.overnight && split.overnight.length);
+
+    const show = (d < 5) ? true : (hasNormal || hasNight);
+
+    if (hasNight) anyOvernightThisWeek = true;
+    dayMeta.push({ d, day, ymd, split, show });
+  }
+
+  const visibleDays = dayMeta.filter(x => x.show);
+  const colCount = Math.max(1, visibleDays.length);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'week-wrap';
+
+  const normalGrid = document.createElement('div');
+  normalGrid.className = 'week-grid';
+  normalGrid.style.gridTemplateColumns = `repeat(${colCount}, 1fr)`;
+
+  const nightGrid = document.createElement('div');
+  nightGrid.className = 'week-grid';
+  nightGrid.style.gridTemplateColumns = `repeat(${colCount}, 1fr)`;
+
+  for (const meta of visibleDays) {
+    const { d, day, ymd, split } = meta;
+
+    const dayCol = document.createElement('div');
+    dayCol.className = 'day-col';
+
+    const h = document.createElement('h4');
+    h.textContent = `${formatHumanDate(day)}`;
+    dayCol.appendChild(h);
+
+    split.normal.forEach(g => dayCol.appendChild(makeGroupedPill(g, ymd)));
+    normalGrid.appendChild(dayCol);
+
+    const nightCol = document.createElement('div');
+    nightCol.className = 'night-col';
+
+    const title = document.createElement('div');
+    title.className = 'overnight-title';
+    title.textContent = 'Night Shifts';
+    nightCol.appendChild(title);
+
+    const stack = document.createElement('div');
+    stack.className = 'night-stack';
+    nightCol.appendChild(stack);
+
+    for (const g of split.overnight) {
+      const key = laneKey_(g);
+      const laneIdx = laneOfKey.has(key) ? laneOfKey.get(key) : 0;
+
+      const pill = makeGroupedPill(g, ymd);
+      pill.dataset.lane = String(laneIdx);
+      pill.dataset.dayIndex = String(d);
+      stack.appendChild(pill);
+    }
+
+    nightGrid.appendChild(nightCol);
+  }
+
+  wrap.appendChild(normalGrid);
+
+  if (anyOvernightThisWeek) {
+    wrap.appendChild(nightGrid);
+  }
+
+  requestAnimationFrame(() => applyNightLaneSlots_(wrap, maxLanes));
+  host.appendChild(wrap);
+}
+
+function applyNightLaneSlots_(wrapEl, maxLanes){
+  if (!wrapEl) return;
+
+  const nightCols = Array.from(wrapEl.querySelectorAll('.night-col'));
+  if (!nightCols.length) return;
+
+  const lanesCount = Math.max(1, Number(maxLanes || 0));
+  const laneMax = Array.from({ length: lanesCount }, () => 0);
+
+  const outerHeightWithMargins = (el) => {
+    const r = el.getBoundingClientRect();
+    const cs = window.getComputedStyle(el);
+    const mt = parseFloat(cs.marginTop) || 0;
+    const mb = parseFloat(cs.marginBottom) || 0;
+    return Math.ceil(r.height + mt + mb);
+  };
+
+  nightCols.forEach(col => {
+    const pills = Array.from(col.querySelectorAll('.night-stack .pill[data-lane]'));
+    pills.forEach(p => {
+      const lane = Math.max(0, Math.min(lanesCount - 1, Number(p.dataset.lane || 0)));
+      const h = outerHeightWithMargins(p);
+      laneMax[lane] = Math.max(laneMax[lane], h);
+    });
+  });
+
+  for (let i = 0; i < laneMax.length; i++){
+    if (!laneMax[i]) laneMax[i] = 70;
+  }
+
+  nightCols.forEach(col => {
+    const stack = col.querySelector('.night-stack');
+    if (!stack) return;
+
+    const pills = Array.from(stack.querySelectorAll('.pill[data-lane]'));
+
+    const byLane = new Map();
+    pills.forEach(p => {
+      const lane = Math.max(0, Math.min(lanesCount - 1, Number(p.dataset.lane || 0)));
+      if (!byLane.has(lane)) byLane.set(lane, []);
+      byLane.get(lane).push(p);
+    });
+
+    stack.innerHTML = '';
+
+    for (let lane = 0; lane < lanesCount; lane++){
+      const slot = document.createElement('div');
+      slot.className = 'lane-slot';
+      slot.style.height = `${laneMax[lane]}px`;
+
+      const lanePills = byLane.get(lane) || [];
+      lanePills.forEach(p => slot.appendChild(p));
+
+      stack.appendChild(slot);
+    }
+  });
+}
+
+/* =========================
+   Modal
+   ========================= */
+const modal = byId('detailsModal');
+const detailsBody = byId('detailsBody');
+const detailsHeading = byId('detailsHeading');
+
+let activeDetailsRow = null;
+let activeDetailsMode = 'ind';
+let activeDetailsClickedYmd = '';
+let quickEditOn = false;
+
+/* =========================
+   Modal / overlay utilities + missing state
+   ========================= */
+
+// Missing state used by overlay flows
+let pendingAddSupportSelected = new Set();
+let pendingRemoveSupport = null;
+let pendingLeadEmpCode = '';
+let pendingLeadCurrentEmpCode = '';
+let pendingPrimaryContactId = '';
+let pendingSecondaryAddIds = new Set();
+let pendingRemoveSecondaryName = '';
+let pendingRemoveSecondaryId = '';
+
+
+function lockBodyScroll_(lock){
+  // Keep it simple; iOS friendly
+  document.body.style.overflow = lock ? 'hidden' : '';
+}
+
+function openOverlayModal_(modalId){
+  const el = byId(modalId);
+  if (!el) return;
+
+  // Close any existing overlay first (prevents stacked overlays)
+  ['addSupportModal','removeSupportModal','editLeadModal','editPrimaryContactModal','addSecondaryContactsModal','removeSecondaryContactModal'].forEach(id => {
+
+    if (id !== modalId) {
+      const other = byId(id);
+      if (other) other.style.display = 'none';
+    }
+  });
+
+  el.style.display = 'flex';
+  lockBodyScroll_(true);
+}
+
+function closeOverlayModal_(modalId){
+  const el = byId(modalId);
+  if (el) el.style.display = 'none';
+
+  // If no overlays remain open, unlock scroll
+  const anyOpen = ['addSupportModal','removeSupportModal','editLeadModal','editPrimaryContactModal','addSecondaryContactsModal','removeSecondaryContactModal']
+    .some(id => (byId(id)?.style.display === 'flex'));
+  if (!anyOpen) lockBodyScroll_(false);
+}
+
+function closeAllOverlays_(){
+  ['addSupportModal','removeSupportModal','editLeadModal','editPrimaryContactModal','addSecondaryContactsModal','removeSecondaryContactModal'].forEach(id => {
+    const el = byId(id);
+    if (el) el.style.display = 'none';
+  });
+  lockBodyScroll_(false);
+}
+
+function closeDetailsModal_(){
+  // Close overlays first (they sit on top)
+  closeAllOverlays_();
+
+  if (modal) modal.style.display = 'none';
+
+  // Reset quick edit state so it doesn't "stick" across opens
+  quickEditOn = false;
+  applyQuickEditUiState_();
+
+  // Optional: clear active row if you want a full reset
+  // activeDetailsRow = null;
+  // activeDetailsMode = 'ind';
+  // activeDetailsClickedYmd = '';
+}
+
+function showServerError_(resOrErr, fallbackMsg){
+  const msg =
+    (typeof resOrErr === 'string' ? resOrErr :
+      (resOrErr?.error || resOrErr?.message || fallbackMsg || 'Server error'));
+
+  console.error('Server error:', resOrErr);
+  alert(msg);
+}
+
+
+/**
+ * Refresh assignments from server and re-open the same details modal afterwards.
+ * This prevents the "I edited but details still show old lead" problem too.
+ */
+function refreshWeekNoReopen_(){
+  closeDetailsModal_();    // closes overlay + details
+  CACHE.loadedAt = 0;      // invalidate
+  loadForWeek();           // redraw week
+}
+
+
+function contactsNotApplicable_(assType){
+  const t = String(assType || '').trim();
+  if (!t) return false;
+
+  if (t === 'Training Course') return true;
+  if (t.startsWith('Absent')) return true;
+
+  // Safety: handle variants like "Absent Sick" if ever not using "Absent ..."
+  if (t.toLowerCase() === 'absent sick') return true;
+
+  return false;
+}
+
+
+/* =========================
+   Employees (global picker list) cache
+   ========================= */
+let EMPLOYEES_CACHE = {
+  loadedAt: 0,
+  employees: []
+};
+
+let EMPLOYEES_INFLIGHT = null; // array of callbacks while loading
+const EMPLOYEES_TTL_MS = 10 * 60 * 1000;
+
+function employeesCacheFresh_(){
+  return EMPLOYEES_CACHE.loadedAt && (Date.now() - EMPLOYEES_CACHE.loadedAt) < EMPLOYEES_TTL_MS;
+}
+
+/**
+ * Loads the global employee picker list (id + name).
+ * Not tied to assCode.
+ */
+function ensureEmployeesLoaded_(cb, opts = {}){
+  const token = localStorage.getItem('sessionToken');
+  if (!token) {
+    cb && cb({ error: 'Missing session' });
+    return;
+  }
+
+  const force = !!opts.force;
+
+  // ✅ Cache hit
+  if (!force && employeesCacheFresh_() && Array.isArray(EMPLOYEES_CACHE.employees) && EMPLOYEES_CACHE.employees.length) {
+    cb && cb({ ok:true, employees: EMPLOYEES_CACHE.employees, cached:true });
+    return;
+  }
+
+  // ✅ If already loading, queue callback
+  if (EMPLOYEES_INFLIGHT) {
+    if (cb) EMPLOYEES_INFLIGHT.push(cb);
+    return;
+  }
+  EMPLOYEES_INFLIGHT = cb ? [cb] : [];
+
+  const flush = (payload) => {
+    const cbs = EMPLOYEES_INFLIGHT || [];
+    EMPLOYEES_INFLIGHT = null;
+    cbs.forEach(fn => { try { fn(payload); } catch(e) {} });
+  };
+
+  google.script.run
+    .withSuccessHandler(rows => {
+      // getEmployeeData returns an array (or [])
+      const arr = Array.isArray(rows) ? rows : [];
+
+      // Map your Employees sheet model -> picker model
+      // uid = employee code/id
+      // fullName = employee display name
+      const employees = arr
+        .map(r => ({
+          id: String(r?.uid ?? '').trim(),
+          name: String(r?.fullName ?? '').trim(),
+          deactivated: truthy_(r?.deactivated),
+          recieveAssignments: truthy_(r?.recieveAssignments)
+        }))
+        .filter(e => e.id && e.name)
+        // Optional: hide deactivated + those not set to receive assignments
+        .filter(e => !e.deactivated)
+        .filter(e => e.recieveAssignments);
+
+      EMPLOYEES_CACHE = { loadedAt: Date.now(), employees };
+      flush({ ok:true, employees, cached:false });
+    })
+    .withFailureHandler(err => {
+      console.error('getEmployeeData failed:', err);
+      flush({ error: 'Failed to load employees' });
+    })
+    .getEmployeeData(
+      ['uid','fullName','deactivated','recieveAssignments'],
+      {} // add filters here later if you want
+    );
+}
+
+
+function groupRowsFor_(assCode){
+  const code = String(assCode || '').trim();
+  if (!code) return [];
+  return ASSIGNMENTS.filter(x =>
+    x &&
+    isActiveRow(x.ass_active) &&
+    String(x.ass_assCode || '').trim() === code
+  );
+}
+
+function groupRowsForDay_(assCode, assDay){
+  const code = String(assCode || '').trim();
+  const day  = String(assDay || '').trim();
+  if (!code || !day) return [];
+  return ASSIGNMENTS.filter(x =>
+    x &&
+    isActiveRow(x.ass_active) &&
+    String(x.ass_assCode || '').trim() === code &&
+    String(x.ass_assDay  || '').trim() === day
+  );
+}
+
+function supportOperativesForDay_(assCode, assDay){
+  const rows = groupRowsForDay_(assCode, assDay);
+
+  const out = [];
+  const seen = new Set();
+  rows.forEach(r => {
+    if (truthy_(r.ass_leadEmp)) return;
+    const empCode = String(r.ass_empCode || '').trim();
+    const name = String(r.ass_empName || '').trim();
+    if (!empCode || !name) return;
+    const key = empCode.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+
+    out.push({
+      empCode,
+      name,
+      mobile: displayMobile_(r.ass_empMobile || '')
+    });
+  });
+
+  out.sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base' }));
+  return out;
+}
+
+function activeEmpCodesForScope_(assCode, assDay, scope){
+  const rows = (scope === 'all') ? groupRowsFor_(assCode) : groupRowsForDay_(assCode, assDay);
+  const s = new Set();
+  rows.forEach(r => {
+    const c = String(r.ass_empCode || '').trim();
+    if (c) s.add(c);
+  });
+  return s;
+}
+
+function renderSecondaryContactsListHtml_(pairs){
+  const arr = Array.isArray(pairs) ? pairs : [];
+  if (!arr.length) return `<div class="dna">None</div>`;
+
+  return `
+    <ul class="dlist blue">
+      ${arr.map(p => {
+        const id   = String(p?.id || '').trim();
+        const name = String(p?.name || '').trim();
+        const mob  = String(p?.mobile || '').trim();
+        const mobHtml = mob ? escHtml_(mob) : '<span class="dna">N/A</span>';
+
+        // If we somehow have no id, don't render a remove button (prevents broken clicks)
+        const removeBtnHtml = id ? `
+          <button
+            class="inline-mini-iconbtn secondaryRemoveBtn"
+            type="button"
+            data-id="${escHtml_(id)}"
+            data-name="${escHtml_(name)}"
+            aria-label="Remove ${escHtml_(name)}">
+            <span class="material-symbols-outlined">person_remove</span>
+          </button>
+        ` : '';
+
+        return `
+          <li>
+            <div class="support-li">
+              <div class="support-text">${escHtml_(name)}: ${mobHtml}</div>
+              <div class="support-actions">
+                ${removeBtnHtml}
+              </div>
+            </div>
+          </li>
+        `;
+      }).join('')}
+    </ul>
+  `;
+}
+
+
+function renderSupportListHtml_(assCode, assDay){
+  const supports = supportOperativesForDay_(assCode, assDay);
+  if (!supports.length) return `<div class="dna">None</div>`;
+
+  return `
+    <ul class="dlist blue">
+      ${supports.map(s => {
+        const mob  = s.mobile ? escHtml_(s.mobile) : '<span class="dna">N/A</span>';
+        const removeBtnHtml = `
+          <button
+            class="inline-mini-iconbtn supportRemoveBtn"
+            type="button"
+            data-empcode="${escHtml_(s.empCode)}"
+            data-empname="${escHtml_(s.name)}"
+            aria-label="Remove ${escHtml_(s.name)}">
+            <span class="material-symbols-outlined">person_remove</span>
+          </button>
+        `;
+
+        return `
+          <li>
+            <div class="support-li">
+              <div class="support-text">${escHtml_(s.name)}: ${mob}</div>
+              <div class="support-actions">
+                ${removeBtnHtml}
+              </div>
+            </div>
+          </li>
+        `;
+      }).join('')}
+    </ul>
+  `;
+}
+
+function updateDetailsHeading_(mode, row, clickedYmd){
+  if (!detailsHeading) return;
+
+  const niceDate = formatDayHeadingFromYmd_(clickedYmd);
+
+  if (mode === 'grp') {
+    detailsHeading.innerHTML = `
+      Assignment Details (Group)
+      <div style="font-size:13px; font-weight:400; color:#666; margin-top:2px;">
+        ${escHtml_(niceDate)}
+      </div>
+    `;
+    return;
+  }
+
+  // Individual
+  const empName = String(row?.ass_empName || '').trim() || 'Individual';
+
+  detailsHeading.innerHTML = `
+    Assignment Details (Individual)
+    <div style="font-size:13px; font-weight:400; color:#666; margin-top:2px;">
+      ${escHtml_(empName)} – ${escHtml_(niceDate)}
+    </div>
+  `;
+}
+
+
+function openDetails(a, mode, clickedYmd){
+  activeDetailsRow = a;
+  activeDetailsClickedYmd = String(clickedYmd || '').trim() || '';
+
+  const viewMode = (mode === 'grp') ? 'grp' : 'ind';
+  activeDetailsMode = viewMode;
+  
+  updateDetailsHeading_(viewMode, a, clickedYmd);
+
+  const code = String(a?.ass_assCode || '').trim();
+  const day  = String(a?.ass_assDay  || '').trim();
+
+  const assType = String(a?.ass_assType || '').trim();
+  const leadNotApplicable = (assType === 'Training Course') || assType.startsWith('Absent');
+  const hideContactsSection = contactsNotApplicable_(assType);
+
+  ensureEmployeesLoaded_(() => {});
+
+  const group = ASSIGNMENTS
+    .filter(x =>
+      x &&
+      isActiveRow(x.ass_active) &&
+      String(x.ass_assCode || '').trim() === code &&
+      String(x.ass_assDay  || '').trim() === day
+    );
+
+  const leadRow = group.find(x => truthy_(x.ass_leadEmp)) || null;
+  const leadName = leadRow?.ass_empName ? String(leadRow.ass_empName).trim() : '';
+  const leadMobile = displayMobile_(leadRow?.ass_empMobile || '');
+
+  const empMobileMap = new Map();
+  group.forEach(r => {
+    const n = String(r?.ass_empName || '').trim();
+    if (!n) return;
+    const m = displayMobile_(r?.ass_empMobile || '');
+    if (!empMobileMap.has(n)) empMobileMap.set(n, m);
+  });
+
+  const operatives = group
+    .filter(x => !truthy_(x.ass_leadEmp))
+    .map(x => String(x.ass_empName || '').trim())
+    .filter(Boolean)
+    .sort((x,y) => x.localeCompare(y, undefined, { sensitivity:'base' }));
+
+  const uniqueOperatives = [];
+  const seen = new Set();
+  for (const n of operatives) {
+    const key = n.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    uniqueOperatives.push(n);
+  }
+
+  const operativePairs = uniqueOperatives.map(n => ({
+    name: n,
+    mobile: empMobileMap.get(n) || ''
+  }));
+
+  const primaryContactName = String(a?.ass_clientContNamePrimary || '').trim();
+  const primaryContactMobile = displayMobile_(a?.ass_clientContMobilePrimary || '');
+
+const secondaryPairs = zipSecondaryContacts_(
+  a?.ass_clientContIDsSecondary,
+  a?.ass_clientContNamesSecondary,
+  a?.ass_clientContMobilesSecondary
+);
+
+  const rams = asArrayMaybe(a.ass_ramsCodes);
+  const drs  = asArrayMaybe(a.ass_drsCodes);
+
+  const bullets = (arr) => {
+    if (!arr || !arr.length) return `<div class="dna">None</div>`;
+    return `
+      <ul class="dlist">
+        ${arr.map(x => `<li>${escHtml_(x)}</li>`).join('')}
+      </ul>
+    `;
+  };
+
+  const bulletsPairs = (pairs) => {
+    if (!pairs || !pairs.length) return `<div class="dna">None</div>`;
+    return `
+      <ul class="dlist blue">
+        ${pairs.map(p => {
+          const name = escHtml_(p.name);
+          const mob  = p.mobile ? escHtml_(p.mobile) : '<span class="dna">N/A</span>';
+          return `<li>${name}: ${mob}</li>`;
+        }).join('')}
+      </ul>
+    `;
+  };
+
+  const line = (label, value) => {
+    const v = String(value ?? '').trim();
+    const valueHtml = v
+      ? `<span class="dvalue">${escHtml_(v)}</span>`
+      : `<span class="dna">N/A</span>`;
+    return `<div class="dline"><b>${escHtml_(label)}:</b> ${valueHtml}</div>`;
+  };
+
+  const stYmd = normalizeToYmd(a.ass_stDate);
+  const fiYmd = normalizeToYmd(a.ass_fiDate);
+  const stT   = normTimeHHMM(a.ass_stTime);
+  const fiT   = normTimeHHMM(a.ass_fiTime);
+
+  const startStrFull  = fmtDateTimeDMY(stYmd, stT);
+  const finishStrFull = fmtDateTimeDMY(fiYmd, fiT);
+
+  const startTimeOnly  = stT || '';
+  const finishTimeOnly = fiT || '';
+
+  const addr = String(a?.ass_projAddress || '').trim();
+  const post = String(a?.ass_projPostcode || '').trim();
+  const mergedAddress = addr && post ? `${addr}. ${post}` : (addr || post || '');
+
+  const mergedPrimaryContact =
+    (primaryContactName || primaryContactMobile)
+      ? `${primaryContactName || 'N/A'}: ${primaryContactMobile || 'N/A'}`
+      : '';
+
+  const mergedLead =
+    (leadName || leadMobile)
+      ? `${leadName || 'N/A'}: ${leadMobile || 'N/A'}`
+      : '';
+
+  const leadDisplayText = leadNotApplicable
+    ? 'N/A (no lead for this assignment type)'
+    : (mergedLead || 'N/A');
+
+  const leadWorkDesc =
+    String((leadRow?.ass_workDesc ?? a?.ass_workDesc ?? '')).trim();
+
+  const section = (title, innerHtml) => `
+    <div class="modal-section">
+      <div class="modal-section-box">
+        <div class="modal-section-legend">${escHtml_(title)}</div>
+        ${innerHtml}
+      </div>
+    </div>
+  `;
+
+  if (viewMode === 'grp') {
+    detailsBody.innerHTML = `
+      <div class="details-wrap">
+
+        ${section('Assignment', `
+          ${line('Number', a.ass_assCode)}
+          ${line('Type', a.ass_assType)}
+          ${line('Shift', a.ass_shiftType)}
+        `)}
+
+        ${section('Work', `
+          ${line('Work Description', leadWorkDesc)}
+        `)}
+
+        ${hideContactsSection ? '' : section('Contacts', `
+          <div class="dsubhead-row" style="align-items:center;">
+            <div class="dsubhead" style="margin:0;">Primary:</div>
+
+            <button
+              id="primaryContactEditBtn"
+              class="inline-mini-iconbtn"
+              type="button"
+              aria-label="Change primary contact">
+              <span class="material-symbols-outlined">person_edit</span>
+            </button>
+          </div>
+
+          <div class="dline" style="margin-top:4px;">
+            <span class="dvalue">${escHtml_(mergedPrimaryContact || 'N/A')}</span>
+          </div>
+
+          <div class="dsubhead-row" style="margin-top:10px;">
+            <div class="dsubhead">Secondary:</div>
+
+            <button
+              id="secondaryContactAddBtn"
+              class="inline-mini-iconbtn"
+              type="button"
+              aria-label="Add secondary contacts">
+              <span class="material-symbols-outlined">person_add</span>
+            </button>
+          </div>
+
+          ${renderSecondaryContactsListHtml_(secondaryPairs)}
+        `)}
+
+        ${section('Operatives', `
+          <div class="${leadNotApplicable ? 'lead-disabled' : ''}">
+            <div class="dsubhead-row" style="align-items:center;">
+              <div class="dsubhead" style="margin:0;">Lead Operative:</div>
+
+              <button
+                id="leadEditBtn"
+                class="inline-mini-iconbtn"
+                type="button"
+                aria-label="Change lead operative"
+                style="${leadNotApplicable ? 'display:none;' : ''}">
+                <span class="material-symbols-outlined">person_edit</span>
+              </button>
+            </div>
+
+            <div class="dline" style="margin-top:4px;">
+              <span class="dvalue">${escHtml_(leadDisplayText)}</span>
+            </div>
+          </div>
+
+          <div class="dsubhead-row">
+            <div class="dsubhead">Operatives:</div>
+
+            <button
+              id="supportAddBtn"
+              class="inline-mini-iconbtn"
+              type="button"
+              aria-label="Add support operative">
+              <span class="material-symbols-outlined">person_add</span>
+            </button>
+          </div>
+
+          ${renderSupportListHtml_(code, day)}
+        `)}
+
+
+        ${section('Documents', `
+          <div class="dsubhead">RAMS:</div>
+          ${bullets(rams)}
+          <div class="dsubhead">DRS:</div>
+          ${bullets(drs)}
+        `)}
+
+      </div>
+    `;
+  } else {
+    detailsBody.innerHTML = `
+      <div class="details-wrap">
+
+        ${section('Assignment', `
+          ${line('Number', a.ass_assCode)}
+          ${line('Type', a.ass_assType)}
+          ${line('Shift', a.ass_shiftType)}
+          ${line('Start', startTimeOnly)}
+          ${line('Finish', finishTimeOnly)}
+        `)}
+
+        ${section('Work', `
+          ${line('Work Description', a.ass_workDesc)}
+        `)}
+
+        ${hideContactsSection ? '' : section('Contacts', `
+          ${line('Primary', mergedPrimaryContact)}
+          <div class="dsubhead">Secondary:</div>
+          ${bulletsPairs(secondaryPairs)}
+        `)}
+
+        ${section('Parking', `
+          ${line('Parking', a.ass_parkType)}
+          ${line('Parking Description', a.ass_parkDesc)}
+        `)}
+
+        ${section('Documents', `
+          <div class="dsubhead">RAMS:</div>
+          ${bullets(rams)}
+          <div class="dsubhead">DRS:</div>
+          ${bullets(drs)}
+        `)}
+
+      </div>
+    `;
+  }
+
+  if (modal) modal.style.display = 'flex';
+
+  setQuickEditButtonVisibility_();
+  applyQuickEditUiState_();
+  wireSupportQuickEditHandlers_();
+  wireContactsQuickEditHandlers_();
+  updateDetailsActionsVisibility_();
+}
+
+function canQuickEditGroup_(){
+  // Only for group modal AND only if user can edit assignments
+  const canEdit = (currentPermissions && currentPermissions.editAssignments === true);
+  return canEdit && (activeDetailsMode === 'grp');
+}
+
+function updateDetailsActionsVisibility_(){
+  const canEdit = (currentPermissions && currentPermissions.editAssignments === true);
+
+  const indBtns = Array.from(document.querySelectorAll('#detailsActions .action-ind'));
+  const grpBtns = Array.from(document.querySelectorAll('#detailsActions .action-grp'));
+
+  const showInd = canEdit && (activeDetailsMode === 'ind');
+  const showGrp = canEdit && (activeDetailsMode === 'grp');
+
+  indBtns.forEach(b => b.style.display = showInd ? '' : 'none');
+  grpBtns.forEach(b => b.style.display = showGrp ? '' : 'none');
+
+  // Close button always visible (leave as-is)
+}
+
+function setQuickEditButtonVisibility_(){
+  const qbtn = byId('detailsQuickEditBtn');
+  if (!qbtn) return;
+
+  // Show quick edit toggle only when we're in group mode + permission allows edits
+  const show = canQuickEditGroup_();
+  qbtn.style.display = show ? 'inline-flex' : 'none';
+
+  // If we can't quick edit, force OFF to avoid stale state from last open
+  if (!show) quickEditOn = false;
+}
+
+
+function applyQuickEditUiState_(){
+  const can = (quickEditOn && canQuickEditGroup_());
+
+  const primaryBtn = byId('primaryContactEditBtn');
+  if (primaryBtn) primaryBtn.style.display = can ? 'inline-flex' : 'none';
+
+  const secondaryAddBtn = byId('secondaryContactAddBtn');
+  if (secondaryAddBtn) secondaryAddBtn.style.display = can ? 'inline-flex' : 'none';
+
+  const secondaryRemoveBtns = Array.from(document.querySelectorAll('.secondaryRemoveBtn'));
+  secondaryRemoveBtns.forEach(b => {
+    b.style.display = can ? 'inline-flex' : 'none';
+  });
+  
+  const leadBtn = byId('leadEditBtn');
+  if (leadBtn) leadBtn.style.display = can ? 'inline-flex' : 'none';
+
+  const addBtn = byId('supportAddBtn');
+  if (addBtn) addBtn.style.display = can ? 'inline-flex' : 'none';
+
+  const removeBtns = Array.from(document.querySelectorAll('.supportRemoveBtn'));
+  removeBtns.forEach(b => {
+    b.style.display = can ? 'inline-flex' : 'none';
+  });
+
+  const qbtn = byId('detailsQuickEditBtn');
+  if (qbtn) qbtn.classList.toggle('is-on', !!quickEditOn);
+}
+
+
+function wireSupportQuickEditHandlers_(){
+  const leadBtn = byId('leadEditBtn');
+  if (leadBtn) {
+    leadBtn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openEditLeadModal_();
+    };
+  }
+
+  const addBtn = byId('supportAddBtn');
+  if (addBtn) {
+    addBtn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openAddSupportModal_();
+    };
+  }
+
+  const removeBtns = Array.from(document.querySelectorAll('.supportRemoveBtn'));
+  removeBtns.forEach(btn => {
+    btn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const empCode = String(btn.dataset.empcode || '').trim();
+      const empName = String(btn.dataset.empname || '').trim();
+      if (!empCode) return;
+
+      openRemoveSupportModal_(empCode, empName);
+    };
+  });
+}
+
+function wireContactsQuickEditHandlers_(){
+  const primaryBtn = byId('primaryContactEditBtn');
+  if (primaryBtn) {
+    primaryBtn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openEditPrimaryContactModal_();
+    };
+  }
+
+  const secAddBtn = byId('secondaryContactAddBtn');
+  if (secAddBtn) {
+    secAddBtn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openAddSecondaryContactsModal_();
+    };
+  }
+
+  const secRemoveBtns = Array.from(document.querySelectorAll('.secondaryRemoveBtn'));
+  secRemoveBtns.forEach(btn => {
+    btn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const id = String(btn.dataset.id || '').trim();
+      const name = String(btn.dataset.name || '').trim();
+      if (!id) return;
+
+      openRemoveSecondaryContactModal_(id, name);
+    };
+  });
+}
+
+byId('closeModalBtn')?.addEventListener('click', () => {
+  closeDetailsModal_();
+});
+
+modal?.addEventListener('click', (e) => {
+  if (e.target === modal) closeDetailsModal_();
+});
+
+
+/* ✅ Quick edit toggle button (kept) */
+byId('detailsQuickEditBtn')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+
+  if (!canQuickEditGroup_()) return;
+
+  quickEditOn = !quickEditOn;
+
+  applyQuickEditUiState_();
+});
+
+/* =========================
+   Cancel buttons (wired)
+   ========================= */
+
+function setCancelButtonsBusy_(busy){
+  const ids = ['cancelIndDayBtn','cancelIndAllBtn','cancelGrpDayBtn','cancelGrpAllBtn','closeModalBtn'];
+  ids.forEach(id => {
+    const b = byId(id);
+    if (!b) return;
+    b.disabled = !!busy;
+    b.style.opacity = busy ? '0.65' : '';
+    b.style.pointerEvents = busy ? 'none' : '';
+  });
+}
+
+/**
+ * Use the day the user clicked to open the modal.
+ * Fallback to row.ass_assDay (older data shape).
+ */
+function getActiveAssDay_(){
+  const y = String(activeDetailsClickedYmd || '').trim();
+  if (y) return y;
+  return String(activeDetailsRow?.ass_assDay || '').trim();
+}
+
+function requireEditPermission_(){
+  return (currentPermissions && currentPermissions.editAssignments === true);
+}
+
+function runCancel_(payload, confirmMsg){
+  if (!requireEditPermission_()) {
+    alert('You do not have permission to edit assignments.');
+    return;
+  }
+
+  if (!activeDetailsRow) return;
+
+  const token = localStorage.getItem('sessionToken');
+  if (!token) {
+    handleSessionExpired_();
+    return;
+  }
+
+  if (confirmMsg && !window.confirm(confirmMsg)) return;
+
+  setLoading(true);
+  setCancelButtonsBusy_(true);
+
+  google.script.run
+    .withSuccessHandler(res => {
+      setLoading(false);
+      setCancelButtonsBusy_(false);
+
+      if (!res || res.error) {
+        const err = res?.error || 'Failed to cancel assignment';
+        if (err === 'NO_PERMISSION' || err === 'Invalid session' || err === 'Session error') {
+          handleSessionExpired_();
+          return;
+        }
+        showServerError_(res, 'Failed to cancel assignment');
+        return;
+      }
+
+      // Close modal + reload week (and bust cache) to reflect changes
+      refreshWeekNoReopen_();
+    })
+    .withFailureHandler(err => {
+      setLoading(false);
+      setCancelButtonsBusy_(false);
+      console.error('assignments_cancelAssignment failed:', err);
+      alert('Failed to cancel assignment (server error).');
+    })
+    .assignments_saveEditAssignment(payload);
+}
+
+/* ---- Individual (selected day) ----
+   mode: "remove_day" + { token, assCode, assDay, empCode }
+*/
+byId('cancelIndDayBtn')?.addEventListener('click', () => {
+  if (!activeDetailsRow) return;
+
+  const token = localStorage.getItem('sessionToken');
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const assDay  = getActiveAssDay_();
+  const empCode = String(activeDetailsRow.ass_empCode || '').trim();
+  const empName = String(activeDetailsRow.ass_empName || '').trim() || 'this person';
+
+  if (!token || !assCode || !assDay || !empCode) {
+    alert('Missing data to cancel this individual day.');
+    return;
+  }
+
+  runCancel_(
+    { token, mode: 'remove_day', assCode, assDay, empCode },
+    `Cancel ${empName} for ${formatDayHeadingFromYmd_(assDay)}?`
+  );
+});
+
+/* ---- Individual (all days) ----
+   mode: "remove_all" + { token, assCode, empCode }
+*/
+byId('cancelIndAllBtn')?.addEventListener('click', () => {
+  if (!activeDetailsRow) return;
+
+  const token = localStorage.getItem('sessionToken');
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const empCode = String(activeDetailsRow.ass_empCode || '').trim();
+  const empName = String(activeDetailsRow.ass_empName || '').trim() || 'this person';
+
+  if (!token || !assCode || !empCode) {
+    alert('Missing data to cancel this individual (all days).');
+    return;
+  }
+
+  runCancel_(
+    { token, mode: 'remove_all', assCode, empCode },
+    `Cancel ${empName} for ALL days of assignment ${assCode}?`
+  );
+});
+
+/* ---- Group (selected day) ----
+   mode: "cancel_group_day" + { token, assCode, assDay }
+*/
+byId('cancelGrpDayBtn')?.addEventListener('click', () => {
+  if (!activeDetailsRow) return;
+
+  const token = localStorage.getItem('sessionToken');
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const assDay  = getActiveAssDay_();
+
+  if (!token || !assCode || !assDay) {
+    alert('Missing data to cancel this group day.');
+    return;
+  }
+
+  runCancel_(
+    { token, mode: 'cancel_group_day', assCode, assDay },
+    `Cancel the ENTIRE group for ${formatDayHeadingFromYmd_(assDay)}?`
+  );
+});
+
+/* ---- Group (all days) ----
+   mode: "cancel_group_all" + { token, assCode }
+*/
+byId('cancelGrpAllBtn')?.addEventListener('click', () => {
+  if (!activeDetailsRow) return;
+
+  const token = localStorage.getItem('sessionToken');
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+
+  if (!token || !assCode) {
+    alert('Missing data to cancel this group (all days).');
+    return;
+  }
+
+  runCancel_(
+    { token, mode: 'cancel_group_all', assCode },
+    `Cancel the ENTIRE group for ALL days of assignment ${assCode}?`
+  );
+});
+
+
+/* =========================
+   Add Support Modal logic
+   ========================= */
+
+function buildAddSupportList_(employees, assCode, assDay){
+  const taken = activeEmpCodesForScope_(assCode, assDay, 'day');
+
+  const available = (employees || [])
+    .filter(e => e && e.id && e.name)
+    .filter(e => !taken.has(String(e.id).trim()))
+    .sort((a,b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity:'base' }));
+
+  const hint = byId('addSupportHint');
+  const list = byId('addSupportList');
+
+  pendingAddSupportSelected = new Set();
+
+  if (!available.length) {
+    if (hint) hint.textContent = 'No available employees to add for this day.';
+    if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+    return;
+  }
+
+  if (hint) hint.textContent = 'Select one or more employees:';
+  if (!list) return;
+
+  list.style.display = 'block';
+  list.innerHTML = available.map(e => {
+    const id = escHtml_(e.id);
+    const name = escHtml_(e.name);
+    return `
+      <div class="pick-row" data-empcode="${id}">
+        <input type="checkbox" />
+        <div class="pick-name">${name}</div>
+      </div>
+    `;
+  }).join('');
+
+  Array.from(list.querySelectorAll('.pick-row')).forEach(row => {
+    row.addEventListener('click', (ev) => {
+      const code = String(row.dataset.empcode || '').trim();
+      const cb = row.querySelector('input[type="checkbox"]');
+      if (!code || !cb) return;
+
+      if (ev.target && ev.target.tagName && ev.target.tagName.toLowerCase() !== 'input') {
+        cb.checked = !cb.checked;
+      }
+
+      if (cb.checked) pendingAddSupportSelected.add(code);
+      else pendingAddSupportSelected.delete(code);
+    });
+  });
+}
+
+function openAddSupportModal_(){
+  if (!activeDetailsRow) return;
+
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
+  if (!assCode || !assDay) return;
+
+  const hint = byId('addSupportHint');
+  const list = byId('addSupportList');
+  if (hint) hint.textContent = 'Loading employees…';
+  if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+
+  openOverlayModal_('addSupportModal');
+
+  ensureEmployeesLoaded_((res) => {
+    if (!res || res.error) {
+      closeOverlayModal_('addSupportModal');
+      showServerError_(res, 'Failed to load employees');
+      return;
+    }
+    buildAddSupportList_(res.employees || [], assCode, assDay);
+  });
+}
+
+function submitAddSupport_(scope){
+  if (!activeDetailsRow) return;
+
+  const token = localStorage.getItem('sessionToken');
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
+
+  const addEmpCodes = Array.from(pendingAddSupportSelected || []).map(x => String(x).trim()).filter(Boolean);
+  if (!addEmpCodes.length) {
+    closeOverlayModal_('addSupportModal');
+    return;
+  }
+
+  const mode = (scope === 'all') ? 'add_all' : 'add_day';
+
+  setLoading(true);
+
+  google.script.run
+    .withSuccessHandler(res => {
+      setLoading(false);
+
+      if (!res || res.error) {
+        if (res?.error === 'NO_PERMISSION' || res?.error === 'Invalid session' || res?.error === 'Session error') {
+          handleSessionExpired_();
+          return;
+        }
+        showServerError_(res, 'Failed to add support operatives');
+        return;
+      }
+
+      refreshWeekNoReopen_();
+    })
+    .withFailureHandler(err => {
+      setLoading(false);
+      console.error('assignments_saveEditAssignment add failed:', err);
+      alert('Failed to add support operatives');
+    })
+    .assignments_saveEditAssignment({
+      token,
+      mode,
+      assCode,
+      assDay,
+      addEmpCodes
+    });
+}
+
+byId('addSupportDayBtn')?.addEventListener('click', () => submitAddSupport_('day'));
+byId('addSupportAllBtn')?.addEventListener('click', () => submitAddSupport_('all'));
+byId('addSupportCancelBtn')?.addEventListener('click', () => closeOverlayModal_('addSupportModal'));
+
+byId('addSupportModal')?.addEventListener('click', (e) => {
+  if (e.target === byId('addSupportModal')) closeOverlayModal_('addSupportModal');
+});
+
+/* =========================
+   Remove Support Modal logic
+   ========================= */
+function openRemoveSupportModal_(empCode, empName){
+  pendingRemoveSupport = {
+    empCode: String(empCode || '').trim(),
+    name: String(empName || '').trim()
+  };
+
+  const txt = byId('removeSupportText');
+  if (txt) {
+    txt.textContent = `Are you sure you want to remove ${pendingRemoveSupport.name || 'this employee'} from this assignment?`;
+  }
+
+  openOverlayModal_('removeSupportModal');
+}
+
+function submitRemoveSupport_(scope){
+  if (!activeDetailsRow || !pendingRemoveSupport?.empCode) return;
+
+  const token = localStorage.getItem('sessionToken');
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
+  const empCode = String(pendingRemoveSupport.empCode || '').trim();
+
+  const mode = (scope === 'all') ? 'remove_all' : 'remove_day';
+
+  setLoading(true);
+
+  google.script.run
+    .withSuccessHandler(res => {
+      setLoading(false);
+
+      if (!res || res.error) {
+        if (res?.error === 'NO_PERMISSION' || res?.error === 'Invalid session' || res?.error === 'Session error') {
+          handleSessionExpired_();
+          return;
+        }
+        showServerError_(res, 'Failed to remove support operative');
+        return;
+      }
+
+      pendingRemoveSupport = null;
+      refreshWeekNoReopen_();
+    })
+    .withFailureHandler(err => {
+      setLoading(false);
+      console.error('assignments_saveEditAssignment remove failed:', err);
+      alert('Failed to remove support operative');
+    })
+  .assignments_saveEditAssignment({
+    token,
+    mode,
+    assCode,
+    assDay,     // harmless for remove_all; server ignores it
+    empCode
+  });
+}
+
+byId('removeSupportDayBtn')?.addEventListener('click', () => submitRemoveSupport_('day'));
+byId('removeSupportAllBtn')?.addEventListener('click', () => submitRemoveSupport_('all'));
+byId('removeSupportCancelBtn')?.addEventListener('click', () => {
+  pendingRemoveSupport = null;
+  closeOverlayModal_('removeSupportModal');
+});
+
+byId('removeSupportModal')?.addEventListener('click', (e) => {
+  if (e.target === byId('removeSupportModal')) {
+    pendingRemoveSupport = null;
+    closeOverlayModal_('removeSupportModal');
+  }
+});
+
+/* =========================
+   Edit Lead Modal logic
+   ========================= */
+function buildEditLeadList_(employees, currentLeadEmpCode){
+  const hint = byId('editLeadHint');
+  const list = byId('editLeadList');
+
+  pendingLeadEmpCode = String(currentLeadEmpCode || '').trim();
+  pendingLeadCurrentEmpCode = String(currentLeadEmpCode || '').trim();
+
+  const all = (employees || [])
+    .filter(e => e && e.id && e.name)
+    .map(e => ({ id: String(e.id).trim(), name: String(e.name).trim() }))
+    .filter(e => e.id && e.name)
+    .sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base' }));
+
+  if (!all.length) {
+    if (hint) hint.textContent = 'No employees found.';
+    if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+    return;
+  }
+
+  if (hint) hint.textContent = 'Select the lead operative (one only):';
+  if (!list) return;
+
+  list.style.display = 'block';
+  list.innerHTML = all.map(e => {
+    const id = escHtml_(e.id);
+    const name = escHtml_(e.name);
+    const checked = (String(e.id) === String(currentLeadEmpCode || '').trim()) ? 'checked' : '';
+    return `
+      <div class="pick-row" data-empcode="${id}">
+        <input type="radio" name="leadPick" ${checked} />
+        <div class="pick-name">${name}</div>
+      </div>
+    `;
+  }).join('');
+
+  Array.from(list.querySelectorAll('.pick-row')).forEach(row => {
+    row.addEventListener('click', (ev) => {
+      const code = String(row.dataset.empcode || '').trim();
+      if (!code) return;
+
+      const radio = row.querySelector('input[type="radio"]');
+      if (!radio) return;
+
+      // If user clicked not directly on the radio, still select it
+      if (!radio.checked) radio.checked = true;
+
+      // Ensure only one is checked (browser handles it, but be safe)
+      pendingLeadEmpCode = code;
+    });
+  });
+
+  // Ensure pendingLeadEmpCode reflects initially checked radio
+  const checkedEl = list.querySelector('input[type="radio"]:checked');
+  if (checkedEl) {
+    const parent = checkedEl.closest('.pick-row');
+    const code = String(parent?.dataset?.empcode || '').trim();
+    if (code) pendingLeadEmpCode = code;
+  }
+}
+
+function openEditLeadModal_(){
+  if (!activeDetailsRow) return;
+
+  const assType = String(activeDetailsRow?.ass_assType || '').trim();
+  if (assType === 'Training Course' || assType.startsWith('Absent')) {
+    alert('No lead operative for this assignment type.');
+    return;
+  }
+
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
+  if (!assCode || !assDay) return;
+
+  // Find current lead (for this day’s group)
+  const dayRows = groupRowsForDay_(assCode, assDay);
+  const leadRow = dayRows.find(r => truthy_(r.ass_leadEmp)) || null;
+  const currentLeadEmpCode = String(leadRow?.ass_empCode || '').trim();
+
+  const hint = byId('editLeadHint');
+  const list = byId('editLeadList');
+  if (hint) hint.textContent = 'Loading employees…';
+  if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+
+  openOverlayModal_('editLeadModal');
+
+  ensureEmployeesLoaded_((res) => {
+    if (!res || res.error) {
+      closeOverlayModal_('editLeadModal');
+      showServerError_(res, 'Failed to load employees');
+      return;
+    }
+    buildEditLeadList_(res.employees || [], currentLeadEmpCode);
+  });
+}
+
+function submitEditLead_(scope){
+  if (!activeDetailsRow) return;
+
+  const token = localStorage.getItem('sessionToken');
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
+  if (!token || !assCode || !assDay) return;
+
+  const leadEmpCode = String(pendingLeadEmpCode || '').trim();
+  if (!leadEmpCode) {
+    closeOverlayModal_('editLeadModal');
+    return;
+  }
+
+  // If nothing changed, just close (optional behaviour)
+  // If you’d rather still call the server (idempotent), delete this block.
+  if (leadEmpCode === String(pendingLeadCurrentEmpCode || '').trim()) {
+    closeOverlayModal_('editLeadModal');
+    return;
+  }
+
+  const mode = (scope === 'all') ? 'lead_all' : 'lead_day';
+
+  setLoading(true);
+
+  google.script.run
+    .withSuccessHandler(res => {
+      setLoading(false);
+
+      if (!res || res.error) {
+        if (res?.error === 'NO_PERMISSION' || res?.error === 'Invalid session' || res?.error === 'Session error') {
+          handleSessionExpired_();
+          return;
+        }
+        showServerError_(res, 'Failed to change lead operative');
+        return;
+      }
+
+      pendingLeadEmpCode = '';
+      pendingLeadCurrentEmpCode = '';
+      refreshWeekNoReopen_();
+    })
+    .withFailureHandler(err => {
+      setLoading(false);
+      console.error('assignments_saveEditAssignment lead change failed:', err);
+      alert('Failed to change lead operative');
+    })
+    .assignments_saveEditAssignment({
+      token,
+      mode,
+      assCode,
+      assDay,
+      leadEmpCode
+    });
+}
+
+byId('editLeadDayBtn')?.addEventListener('click', () => submitEditLead_('day'));
+byId('editLeadAllBtn')?.addEventListener('click', () => submitEditLead_('all'));
+byId('editLeadCancelBtn')?.addEventListener('click', () => {
+  pendingLeadEmpCode = '';
+  pendingLeadCurrentEmpCode = '';
+  closeOverlayModal_('editLeadModal');
+});
+
+byId('editLeadModal')?.addEventListener('click', (e) => {
+  if (e.target === byId('editLeadModal')) {
+    pendingLeadEmpCode = '';
+    pendingLeadCurrentEmpCode = '';
+    closeOverlayModal_('editLeadModal');
+  }
+});
+
+/* =========================
+   Edit Contact Stuff
+   ========================= */
+function buildPrimaryContactList_(people, currentPrimaryName){
+  const hint = byId('editPrimaryHint');
+  const list = byId('editPrimaryList');
+
+  pendingPrimaryContactId = '';
+
+  const all = (people || [])
+    .filter(p => p && p.id && p.name)
+    .sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base' }));
+
+  if (!all.length) {
+    if (hint) hint.textContent = 'No contacts found in Capsule for this project.';
+    if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+    return;
+  }
+
+  if (hint) hint.textContent = 'Select the primary contact (one only):';
+  if (!list) return;
+
+  list.style.display = 'block';
+  list.innerHTML = all.map(p => {
+    const id = escHtml_(p.id);
+    const name = escHtml_(p.name);
+    const checked = (String(p.name).trim().toLowerCase() === String(currentPrimaryName||'').trim().toLowerCase())
+      ? 'checked'
+      : '';
+    return `
+      <div class="pick-row" data-id="${id}">
+        <input type="radio" name="primaryPick" ${checked} />
+        <div class="pick-name">${name}</div>
+      </div>
+    `;
+  }).join('');
+
+  Array.from(list.querySelectorAll('.pick-row')).forEach(row => {
+    row.addEventListener('click', () => {
+      const id = String(row.dataset.id || '').trim();
+      const radio = row.querySelector('input[type="radio"]');
+      if (!id || !radio) return;
+      if (!radio.checked) radio.checked = true;
+      pendingPrimaryContactId = id;
+    });
+  });
+
+  const checkedEl = list.querySelector('input[type="radio"]:checked');
+  if (checkedEl) {
+    const parent = checkedEl.closest('.pick-row');
+    const id = String(parent?.dataset?.id || '').trim();
+    if (id) pendingPrimaryContactId = id;
+  }
+}
+
+function buildAddSecondaryContactsList_(people, existingPrimaryName, existingSecondaryPairs){
+  const hint = byId('addSecondaryHint');
+  const list = byId('addSecondaryList');
+
+  pendingSecondaryAddIds = new Set();
+
+  const existingSecondaryNames = new Set(
+    (existingSecondaryPairs || [])
+      .map(p => String(p?.name || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  const primaryNameKey = String(existingPrimaryName || '').trim().toLowerCase();
+
+  const available = (people || [])
+    .filter(p => p && p.id && p.name)
+    .filter(p => String(p.name).trim().toLowerCase() !== primaryNameKey) // don't add primary as secondary
+    .filter(p => !existingSecondaryNames.has(String(p.name).trim().toLowerCase())) // avoid dup
+    .sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base' }));
+
+  if (!available.length) {
+    if (hint) hint.textContent = 'No additional contacts available to add.';
+    if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+    return;
+  }
+
+  if (hint) hint.textContent = 'Select one or more contacts to add:';
+  if (!list) return;
+
+  list.style.display = 'block';
+  list.innerHTML = available.map(p => {
+    const id = escHtml_(p.id);
+    const name = escHtml_(p.name);
+    return `
+      <div class="pick-row" data-id="${id}">
+        <input type="checkbox" />
+        <div class="pick-name">${name}</div>
+      </div>
+    `;
+  }).join('');
+
+  Array.from(list.querySelectorAll('.pick-row')).forEach(row => {
+    row.addEventListener('click', (ev) => {
+      const id = String(row.dataset.id || '').trim();
+      const cb = row.querySelector('input[type="checkbox"]');
+      if (!id || !cb) return;
+
+      if (ev.target && ev.target.tagName && ev.target.tagName.toLowerCase() !== 'input') {
+        cb.checked = !cb.checked;
+      }
+
+      if (cb.checked) pendingSecondaryAddIds.add(id);
+      else pendingSecondaryAddIds.delete(id);
+    });
+  });
+}
+
+/* =========================
+   Capsule Contacts (for active project) - cache + inflight
+   ========================= */
+let CAPSULE_PEOPLE_CACHE = {
+  projectId: '',
+  loadedAt: 0,
+  people: []
+};
+let CAPSULE_PEOPLE_INFLIGHT = null; // array of callbacks
+const CAPSULE_PEOPLE_TTL_MS = 5 * 60 * 1000;
+
+function capsulePeopleCacheFresh_(){
+  return CAPSULE_PEOPLE_CACHE.loadedAt && (Date.now() - CAPSULE_PEOPLE_CACHE.loadedAt) < CAPSULE_PEOPLE_TTL_MS;
+}
+
+function getActiveCapsuleProjectId_(){
+  const a = activeDetailsRow || {};
+  const candidates = [
+    a.ass_projID,               // ✅ your Capsule Kase ID
+    a.ass_capsuleProjectId,
+    a.ass_projCapsuleId,
+    a.ass_capsuleKaseId,
+    a.ass_kaseId,
+    a.ass_projectId,
+    a.ass_projId
+  ];
+  for (const v of candidates){
+    const s = String(v ?? '').trim();
+    if (s) return s;
+  }
+  return '';
+}
+
+function ensureCapsuleContactsForActiveProject_(cb, opts = {}){
+  const token = localStorage.getItem('sessionToken');
+  if (!token) {
+    cb && cb({ error: 'Missing session' });
+    return;
+  }
+
+  const projectId = getActiveCapsuleProjectId_();
+  if (!projectId) {
+    cb && cb({ error: 'No Capsule Project ID found on this assignment row.' });
+    return;
+  }
+
+  const force = !!opts.force;
+
+  // ✅ Cache hit for same project
+  if (!force &&
+      capsulePeopleCacheFresh_() &&
+      String(CAPSULE_PEOPLE_CACHE.projectId) === String(projectId) &&
+      Array.isArray(CAPSULE_PEOPLE_CACHE.people)) {
+    cb && cb({ ok:true, projectId, people: CAPSULE_PEOPLE_CACHE.people, cached:true });
+    return;
+  }
+
+  // ✅ Inflight: queue callbacks
+  if (CAPSULE_PEOPLE_INFLIGHT) {
+    if (cb) CAPSULE_PEOPLE_INFLIGHT.push(cb);
+    return;
+  }
+  CAPSULE_PEOPLE_INFLIGHT = cb ? [cb] : [];
+
+  const flush = (payload) => {
+    const cbs = CAPSULE_PEOPLE_INFLIGHT || [];
+    CAPSULE_PEOPLE_INFLIGHT = null;
+    cbs.forEach(fn => { try { fn(payload); } catch(e) {} });
+  };
+
+  // Safety timeout so you never “stick” forever
+  const hardTimeoutMs = 15000;
+  const t = setTimeout(() => {
+    flush({ error: 'Timed out loading Capsule contacts (15s).' });
+  }, hardTimeoutMs);
+
+  google.script.run
+    .withSuccessHandler(res => {
+      clearTimeout(t);
+
+      if (!res || res.error) {
+        flush({ error: res?.error || 'Failed to load Capsule contacts' });
+        return;
+      }
+
+      const people = Array.isArray(res.people) ? res.people : [];
+
+      CAPSULE_PEOPLE_CACHE = {
+        projectId: String(projectId),
+        loadedAt: Date.now(),
+        people
+      };
+
+      flush({ ok:true, projectId, people, cached:false });
+    })
+    .withFailureHandler(err => {
+      clearTimeout(t);
+      console.error('assignments_getCapsuleProjectPeople failed:', err);
+      flush({ error: 'Failed to load Capsule contacts (server error).' });
+    })
+    .assignments_getCapsuleProjectPeople({
+      token,
+      projectId
+    });
+}
+
+
+function openEditPrimaryContactModal_(){
+  if (!activeDetailsRow) return;
+
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
+  if (!assCode || !assDay) return;
+
+  const hint = byId('editPrimaryHint');
+  const list = byId('editPrimaryList');
+  if (hint) hint.textContent = 'Loading contacts…';
+  if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+
+  openOverlayModal_('editPrimaryContactModal');
+
+  // Determine current primary name from row (group modal uses these fields)
+  const currentPrimaryName = String(activeDetailsRow?.ass_clientContNamePrimary || '').trim();
+
+  ensureCapsuleContactsForActiveProject_((res) => {
+    if (!res || res.error) {
+      closeOverlayModal_('editPrimaryContactModal');
+      showServerError_(res, 'Failed to load Capsule contacts');
+      return;
+    }
+    buildPrimaryContactList_(res.people || [], currentPrimaryName);
+  });
+}
+
+function openAddSecondaryContactsModal_(){
+  if (!activeDetailsRow) return;
+
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
+  if (!assCode || !assDay) return;
+
+  const hint = byId('addSecondaryHint');
+  const list = byId('addSecondaryList');
+  if (hint) hint.textContent = 'Loading contacts…';
+  if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+
+  openOverlayModal_('addSecondaryContactsModal');
+
+  const primaryName = String(activeDetailsRow?.ass_clientContNamePrimary || '').trim();
+  const existingSecondaryPairs = zipSecondaryContacts_(
+    activeDetailsRow?.ass_clientContIDsSecondary,
+    activeDetailsRow?.ass_clientContNamesSecondary,
+    activeDetailsRow?.ass_clientContMobilesSecondary
+  );
+
+
+  ensureCapsuleContactsForActiveProject_((res) => {
+    if (!res || res.error) {
+      closeOverlayModal_('addSecondaryContactsModal');
+      showServerError_(res, 'Failed to load Capsule contacts');
+      return;
+    }
+    buildAddSecondaryContactsList_(res.people || [], primaryName, existingSecondaryPairs);
+  });
+}
+
+function openRemoveSecondaryContactModal_(id, name){
+  pendingRemoveSecondaryId = String(id || '').trim();
+  pendingRemoveSecondaryName = String(name || '').trim(); // for display only
+
+  const txt = byId('removeSecondaryText');
+  if (txt) {
+    txt.textContent = `Are you sure you want to remove ${pendingRemoveSecondaryName || 'this contact'}?`;
+  }
+
+  openOverlayModal_('removeSecondaryContactModal');
+}
+
+function submitEditPrimaryContact_(scope){
+  if (!activeDetailsRow) return;
+
+  const token = localStorage.getItem('sessionToken');
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
+  if (!token || !assCode || !assDay) return;
+
+  const contactId = String(pendingPrimaryContactId || '').trim();
+  if (!contactId) {
+    closeOverlayModal_('editPrimaryContactModal');
+    return;
+  }
+
+  setLoading(true);
+
+  google.script.run
+    .withSuccessHandler(res => {
+      setLoading(false);
+
+      if (!res || res.error) {
+        if (res?.error === 'NO_PERMISSION' || res?.error === 'Invalid session' || res?.error === 'Session error') {
+          handleSessionExpired_();
+          return;
+        }
+        showServerError_(res, 'Failed to change primary contact');
+        return;
+      }
+
+      pendingPrimaryContactId = '';
+      refreshWeekNoReopen_();
+    })
+    .withFailureHandler(err => {
+      setLoading(false);
+      console.error('assignments_saveEditAssignment primary contact failed:', err);
+      alert('Failed to change primary contact');
+    })
+    .assignments_saveEditAssignment({
+      token,
+      mode: (scope === 'all') ? 'contact_primary_all' : 'contact_primary_day',
+      assCode,
+      assDay,
+      contactId
+    });
+}
+
+function submitAddSecondaryContacts_(scope){
+  if (!activeDetailsRow) return;
+
+  const token = localStorage.getItem('sessionToken');
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
+  if (!token || !assCode || !assDay) return;
+
+  const contactIds = Array.from(pendingSecondaryAddIds || []).map(x => String(x).trim()).filter(Boolean);
+  if (!contactIds.length) {
+    closeOverlayModal_('addSecondaryContactsModal');
+    return;
+  }
+
+  setLoading(true);
+
+  google.script.run
+    .withSuccessHandler(res => {
+      setLoading(false);
+
+      if (!res || res.error) {
+        if (res?.error === 'NO_PERMISSION' || res?.error === 'Invalid session' || res?.error === 'Session error') {
+          handleSessionExpired_();
+          return;
+        }
+        showServerError_(res, 'Failed to add secondary contacts');
+        return;
+      }
+
+      pendingSecondaryAddIds = new Set();
+      refreshWeekNoReopen_();
+    })
+    .withFailureHandler(err => {
+      setLoading(false);
+      console.error('assignments_saveEditAssignment add secondary failed:', err);
+      alert('Failed to add secondary contacts');
+    })
+    .assignments_saveEditAssignment({
+      token,
+      mode: (scope === 'all') ? 'contact_secondary_add_all' : 'contact_secondary_add_day',
+      assCode,
+      assDay,
+      contactIds
+    });
+}
+
+function submitRemoveSecondaryContact_(scope){
+  if (!activeDetailsRow) return;
+
+  const token = localStorage.getItem('sessionToken');
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
+  if (!token || !assCode || !assDay) return;
+
+  const removeId = String(pendingRemoveSecondaryId || '').trim();
+  if (!removeId) {
+    closeOverlayModal_('removeSecondaryContactModal');
+    return;
+  }
+
+  setLoading(true);
+
+  google.script.run
+    .withSuccessHandler(res => {
+      setLoading(false);
+
+      if (!res || res.error) {
+        if (res?.error === 'NO_PERMISSION' || res?.error === 'Invalid session' || res?.error === 'Session error') {
+          handleSessionExpired_();
+          return;
+        }
+        showServerError_(res, 'Failed to remove secondary contact');
+        return;
+      }
+
+      pendingRemoveSecondaryId = '';
+      pendingRemoveSecondaryName = '';
+      refreshWeekNoReopen_();
+    })
+    .withFailureHandler(err => {
+      setLoading(false);
+      console.error('assignments_saveEditAssignment remove secondary failed:', err);
+      alert('Failed to remove secondary contact');
+    })
+    .assignments_saveEditAssignment({
+      token,
+      mode: (scope === 'all') ? 'contact_secondary_remove_all' : 'contact_secondary_remove_day',
+      assCode,
+      assDay,
+      removeId
+    });
+}
+
+
+byId('editPrimaryDayBtn')?.addEventListener('click', () => submitEditPrimaryContact_('day'));
+byId('editPrimaryAllBtn')?.addEventListener('click', () => submitEditPrimaryContact_('all'));
+byId('editPrimaryCancelBtn')?.addEventListener('click', () => {
+  pendingPrimaryContactId = '';
+  closeOverlayModal_('editPrimaryContactModal');
+});
+byId('editPrimaryContactModal')?.addEventListener('click', (e) => {
+  if (e.target === byId('editPrimaryContactModal')) {
+    pendingPrimaryContactId = '';
+    closeOverlayModal_('editPrimaryContactModal');
+  }
+});
+
+byId('addSecondaryDayBtn')?.addEventListener('click', () => submitAddSecondaryContacts_('day'));
+byId('addSecondaryAllBtn')?.addEventListener('click', () => submitAddSecondaryContacts_('all'));
+byId('addSecondaryCancelBtn')?.addEventListener('click', () => {
+  pendingSecondaryAddIds = new Set();
+  closeOverlayModal_('addSecondaryContactsModal');
+});
+byId('addSecondaryContactsModal')?.addEventListener('click', (e) => {
+  if (e.target === byId('addSecondaryContactsModal')) {
+    pendingSecondaryAddIds = new Set();
+    closeOverlayModal_('addSecondaryContactsModal');
+  }
+});
+
+byId('removeSecondaryDayBtn')?.addEventListener('click', () => submitRemoveSecondaryContact_('day'));
+byId('removeSecondaryAllBtn')?.addEventListener('click', () => submitRemoveSecondaryContact_('all'));
+byId('removeSecondaryCancelBtn')?.addEventListener('click', () => {
+  pendingRemoveSecondaryId = '';
+  pendingRemoveSecondaryName = '';
+  closeOverlayModal_('removeSecondaryContactModal');
+});
+byId('removeSecondaryContactModal')?.addEventListener('click', (e) => {
+  if (e.target === byId('removeSecondaryContactModal')) {
+    pendingRemoveSecondaryId = '';
+    pendingRemoveSecondaryName = '';
+    closeOverlayModal_('removeSecondaryContactModal');
+  }
+});
+
+
+
+
+/* =========================
+   Nav buttons
+   ========================= */
+function navWeek(dir){
+  selectedDate = addDays(selectedDate, dir * 7);
+  miniMonth = startOfMonth(selectedDate);
+}
+
+byId('prevBtn')?.addEventListener('click', () => { navWeek(-1); loadForWeek(); });
+byId('nextBtn')?.addEventListener('click', () => { navWeek( 1); loadForWeek(); });
+
+byId('todayBtn')?.addEventListener('click', () => {
+  selectedDate = new Date();
+  miniMonth = startOfMonth(selectedDate);
+  loadForWeek();
+});
+
+byId('prevBtnIcon')?.addEventListener('click', () => byId('prevBtn')?.click());
+byId('todayBtnIcon')?.addEventListener('click', () => byId('todayBtn')?.click());
+byId('nextBtnIcon')?.addEventListener('click', () => byId('nextBtn')?.click());
+
+/* =========================
+   Mini month arrows
+   ========================= */
+byId('miniPrevBtn')?.addEventListener('click', () => {
+  ensureMiniMonth();
+  miniMonth = new Date(miniMonth.getFullYear(), miniMonth.getMonth() - 1, 1);
+  renderMiniCalendar();
+});
+
+byId('miniNextBtn')?.addEventListener('click', () => {
+  ensureMiniMonth();
+  miniMonth = new Date(miniMonth.getFullYear(), miniMonth.getMonth() + 1, 1);
+  renderMiniCalendar();
+});
+
+/* =========================
+   Buttons (refresh/create/logo/return/login/permission)
+   ========================= */
+byId('refreshDataBtn')?.addEventListener('click', () => {
+  CACHE.loadedAt = 0;
+  loadForWeek();
+});
+
+byId('createBtn')?.addEventListener('click', () => caSafeNav('createAssignment'));
+byId('logoImg')?.addEventListener('click', () => caSafeNav('menu'));
+byId('returnBtn')?.addEventListener('click', () => caSafeNav('menu'));
+byId('loginBtnPrompt')?.addEventListener('click', () => caSafeNav('login'));
+byId('permissionOkBtn')?.addEventListener('click', () => { hideEl('permissionModal'); caSafeNav('menu'); });
+
+/* =========================
+   Init (SESSION FIRST)
+   ========================= */
+window.addEventListener('load', () => {
+  const token = localStorage.getItem('sessionToken');
+  if (!token) {
+    showLoginPrompt_();
+    return;
+  }
+
+  try { toggleSpinner(true); } catch(e) {}
+
+  google.script.run
+    .withSuccessHandler(res => {
+      if (!res || res.error) {
+        handleSessionExpired_();
+        return;
+      }
+
+      currentUser = String(res.name || '').trim();
+      currentPermissions = res.permissions || {};
+
+      window.currentUser = currentUser;
+      window.currentPermissions = currentPermissions;
+
+      if (typeof applyHamburgerPermissions === 'function') {
+        applyHamburgerPermissions(currentPermissions);
+      }
+
+      if (!currentPermissions[PAGE_PERMISSION_KEY]) {
+        try { toggleSpinner(false); } catch(e) {}
+        showPermissionModal_();
+        return;
+      }
+
+      const canEdit = (currentPermissions.editAssignments === true);
+      const createBtn = byId('createBtn');
+      if (createBtn) createBtn.style.display = canEdit ? '' : 'none';
+
+      // Hide cancel buttons if no edit permission
+      const cancelIndDayBtn = byId('cancelIndDayBtn');
+      const cancelIndAllBtn = byId('cancelIndAllBtn');
+      const cancelGrpDayBtn = byId('cancelGrpDayBtn');
+      const cancelGrpAllBtn = byId('cancelGrpAllBtn');
+
+      [cancelIndDayBtn, cancelIndAllBtn, cancelGrpDayBtn, cancelGrpAllBtn].forEach(b => {
+        if (!b) return;
+        b.style.display = canEdit ? '' : 'none';
+      });
+
+      hideEl('loginPrompt');
+      showEl('mainContent');
+
+      selectedDate = new Date();
+      miniMonth = startOfMonth(selectedDate);
+
+      try { toggleSpinner(false); } catch(e) {}
+
+      // ✅ warm employee picker cache (non-blocking)
+      ensureEmployeesLoaded_(() => {});
+
+      loadForWeek();
+    })
+    .withFailureHandler(err => {
+      console.error('initUserSessionPage failed:', err);
+      handleSessionExpired_();
+    })
+    .initUserSessionPage(token);
+});
+</script>
+
+</body>
+</html>
+
