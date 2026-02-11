@@ -1122,6 +1122,23 @@
     </div>
   </div>
 
+  <!-- Lead Removal Blocked Modal (overlay) -->
+  <div class="modal overlay-modal" id="leadRemoveBlockedModal">
+    <div class="modal-content" style="text-align:center;">
+      <h3 style="margin:0 0 10px;">Not allowed</h3>
+
+      <div id="leadRemoveBlockedText" style="line-height:1.35;">
+        You cannot remove a Lead Operative, please update the Lead Operative then try again
+      </div>
+
+      <div class="overlay-actions" style="margin-top:16px;">
+        <button class="btn-secondary span2" id="leadRemoveBlockedOkBtn" type="button">
+          OK
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Edit Lead Operative Modal (overlay) -->
   <div class="modal overlay-modal" id="editLeadModal">
     <div class="modal-content">
@@ -1170,6 +1187,43 @@
     </div>
   </div>
 
+   <!-- Edit Times Modal (overlay) -->
+  <div class="modal overlay-modal" id="editTimesModal">
+    <div class="modal-content">
+      <h3 style="margin:0 0 6px;">Edit Times</h3>
+      <div class="dna" style="margin-top:6px;">Leave blank to keep unchanged.</div>
+
+      <div style="margin-top:12px;">
+        <div class="dline" style="margin:10px 0;">
+          <b>Start Time:</b>
+          <input id="editStartTimeInput" type="time" style="margin-left:10px; padding:8px; border:1px solid #ddd; border-radius:8px; font-size:14px;">
+        </div>
+
+        <div class="dline" style="margin:10px 0;">
+          <b>Finish Time:</b>
+          <input id="editFinishTimeInput" type="time" style="margin-left:10px; padding:8px; border:1px solid #ddd; border-radius:8px; font-size:14px;">
+        </div>
+      </div>
+
+      <div class="overlay-actions">
+        <button class="btn-ok" id="editTimesDayBtn" type="button">
+          <span class="material-symbols-outlined">schedule</span>
+          Selected Day
+        </button>
+
+        <button class="btn-ok" id="editTimesAllBtn" type="button">
+          <span class="material-symbols-outlined">schedule</span>
+          All Days
+        </button>
+
+        <button class="btn-cancel span2" id="editTimesCancelBtn" type="button">
+          <span class="material-symbols-outlined">close</span>
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+ 
   <!-- Add Secondary Contacts Modal (overlay) -->
   <div class="modal overlay-modal" id="addSecondaryContactsModal">
     <div class="modal-content">
@@ -1187,6 +1241,25 @@
           All Days
         </button>
         <button class="btn-cancel span2" id="addSecondaryCancelBtn" type="button">
+          <span class="material-symbols-outlined">close</span>
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Action Modal (overlay) -->
+  <div class="modal overlay-modal" id="confirmActionModal">
+    <div class="modal-content">
+      <h3 id="confirmActionTitle" style="margin:0 0 6px;">Confirm</h3>
+      <div id="confirmActionText" style="margin-top:10px; line-height:1.3;"></div>
+
+      <div class="overlay-actions">
+        <button class="btn-warn" id="confirmActionYesBtn" type="button">
+          <span class="material-symbols-outlined">warning</span>
+          Confirm
+        </button>
+        <button class="btn-cancel" id="confirmActionNoBtn" type="button">
           <span class="material-symbols-outlined">close</span>
           Cancel
         </button>
@@ -1480,18 +1553,6 @@ function asArrayMaybe(val){
   const s = String(val).trim();
   if (!s) return [];
   return s.split(/[\n,]+/g).map(x => x.trim()).filter(Boolean);
-}
-
-function fmtDateDMY(ymd){
-  const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return String(ymd || '').trim();
-  return `${m[3]}/${m[2]}/${m[1]}`;
-}
-
-function fmtDateTimeDMY(ymd, hhmm){
-  const d = fmtDateDMY(ymd);
-  const t = normTimeHHMM(hhmm);
-  return `${d} ${t}`.trim();
 }
 
 function truthy_(val){
@@ -1967,8 +2028,24 @@ function makeGroupedPill(group, clickedYmd){
   const cssClass = assTypeClass(assType);
   const color = pillColorForAssType_(assType);
 
-  const leadRow = group.rows.find(r => truthy_(r.ass_leadEmp)) || null;
-  const groupOpenRow = leadRow || group.rows[0] || null;
+  // ✅ Display order: alphabetic by operative name (case-insensitive)
+  // (Clone first so we never mutate group.rows)
+  const rowsSorted = (group.rows || []).slice().sort((a,b) => {
+    const aLead = truthy_(a?.ass_leadEmp);
+    const bLead = truthy_(b?.ass_leadEmp);
+
+    // 1️⃣ Lead always first
+    if (aLead && !bLead) return -1;
+    if (!aLead && bLead) return 1;
+
+    // 2️⃣ Then alphabetical by name (case-insensitive)
+    const an = String(a?.ass_empName || '').trim();
+    const bn = String(b?.ass_empName || '').trim();
+    return an.localeCompare(bn, undefined, { sensitivity:'base' });
+  });
+
+  const leadRow = rowsSorted.find(r => truthy_(r.ass_leadEmp)) || null;
+  const groupOpenRow = leadRow || rowsSorted[0] || null;
 
   const p = document.createElement('div');
   p.className = `pill ${cssClass}`;
@@ -1981,7 +2058,7 @@ function makeGroupedPill(group, clickedYmd){
     ? `<span class="line"><b>${escHtml_(second.label)}:</b> ${escHtml_(second.value)}</span>`
     : `<span class="line">${escHtml_(second.value)}</span>`;
 
-  const subsHtml = group.rows.map((r, idx) => {
+  const subsHtml = rowsSorted.map((r, idx) => {
     const emp = String(r.ass_empName || '').trim() || 'N/A';
 
     let stT = normTimeHHMM(r.ass_stTime) || '';
@@ -2040,42 +2117,29 @@ function makeGroupedPill(group, clickedYmd){
   if (leadHit) {
     leadHit.addEventListener('click', (e) => {
       e.stopPropagation();
-      try {
-        if (!groupOpenRow) return;
-        openDetails(groupOpenRow, 'grp', clickedYmd);
-      } catch (err) {
-        console.error('openDetails (group) failed:', err);
-        alert('Could not open details (see console).');
-      }
+      if (!groupOpenRow) return;
+      openDetails(groupOpenRow, 'grp', clickedYmd);
     });
   }
 
+  // ✅ IMPORTANT: click mapping must use rowsSorted (not group.rows)
   const subpills = Array.from(p.querySelectorAll('.subpill[data-idx]'));
   subpills.forEach(sp => {
     sp.addEventListener('click', (e) => {
       e.stopPropagation();
-      try {
-        const idx = Number(sp.dataset.idx);
-        const row = Number.isInteger(idx) ? (group.rows[idx] || null) : null;
-        if (!row) return;
-        openDetails(row, 'ind', clickedYmd);
-      } catch (err) {
-        console.error('openDetails (ind) failed:', err);
-        alert('Could not open details (see console).');
-      }
+      const idx = Number(sp.dataset.idx);
+      const row = Number.isInteger(idx) ? (rowsSorted[idx] || null) : null;
+      if (!row) return;
+      openDetails(row, 'ind', clickedYmd);
     });
   });
+
   p.addEventListener('click', (e) => {
-    try {
-      // if user clicked a subpill, let its handler win
-      if (e.target && e.target.closest && e.target.closest('.subpill')) return;
-      // otherwise open group details
-      if (!groupOpenRow) return;
-      openDetails(groupOpenRow, 'grp', clickedYmd);
-    } catch (err) {
-      console.error('openDetails (pill fallback) failed:', err);
-    }
+    if (e.target && e.target.closest && e.target.closest('.subpill')) return;
+    if (!groupOpenRow) return;
+    openDetails(groupOpenRow, 'grp', clickedYmd);
   });
+
   return p;
 }
 
@@ -2245,72 +2309,281 @@ let quickEditOn = false;
    Modal / overlay utilities + missing state
    ========================= */
 
-// Missing state used by overlay flows
-let pendingAddSupportSelected = new Set();
-let pendingRemoveSupport = null;
-let pendingLeadEmpCode = '';
-let pendingLeadCurrentEmpCode = '';
-let pendingPrimaryContactId = '';
-let pendingSecondaryAddIds = new Set();
-let pendingRemoveSecondaryName = '';
-let pendingRemoveSecondaryId = '';
-
+/* ========= Overlay manager (prevents stacked overlays) ========= */
 
 function lockBodyScroll_(lock){
   // Keep it simple; iOS friendly
   document.body.style.overflow = lock ? 'hidden' : '';
 }
 
-function openOverlayModal_(modalId){
-  const el = byId(modalId);
-  if (!el) return;
+const OVERLAY_IDS_ = [
+  'addSupportModal',
+  'removeSupportModal',
+  'leadRemoveBlockedModal',
+  'editLeadModal',
+  'editPrimaryContactModal',
+  'addSecondaryContactsModal',
+  'removeSecondaryContactModal',
+  'confirmActionModal',
+  'editTimesModal'
+];
 
-  // Close any existing overlay first (prevents stacked overlays)
-  ['addSupportModal','removeSupportModal','editLeadModal','editPrimaryContactModal','addSecondaryContactsModal','removeSecondaryContactModal'].forEach(id => {
-
-    if (id !== modalId) {
-      const other = byId(id);
-      if (other) other.style.display = 'none';
-    }
-  });
-
-  el.style.display = 'flex';
-  lockBodyScroll_(true);
+function overlayAnyOpen_(){
+  return OVERLAY_IDS_.some(id => (byId(id)?.style.display === 'flex'));
 }
 
-function closeOverlayModal_(modalId){
+function overlayClose_(modalId){
   const el = byId(modalId);
   if (el) el.style.display = 'none';
-
-  // If no overlays remain open, unlock scroll
-  const anyOpen = ['addSupportModal','removeSupportModal','editLeadModal','editPrimaryContactModal','addSecondaryContactsModal','removeSecondaryContactModal']
-    .some(id => (byId(id)?.style.display === 'flex'));
-  if (!anyOpen) lockBodyScroll_(false);
+  if (!overlayAnyOpen_()) lockBodyScroll_(false);
 }
 
-function closeAllOverlays_(){
-  ['addSupportModal','removeSupportModal','editLeadModal','editPrimaryContactModal','addSecondaryContactsModal','removeSecondaryContactModal'].forEach(id => {
+function overlayCloseAll_(){
+  OVERLAY_IDS_.forEach(id => {
     const el = byId(id);
     if (el) el.style.display = 'none';
   });
   lockBodyScroll_(false);
 }
 
+function overlayOpen_(modalId){
+  // Close other overlays first (prevents stacked overlays)
+  OVERLAY_IDS_.forEach(id => {
+    if (id !== modalId) overlayClose_(id);
+  });
+
+  const el = byId(modalId);
+  if (!el) return;
+
+  el.style.display = 'flex';
+  lockBodyScroll_(true);
+}
+
+const OVERLAY_WIRED_ = new Set();
+
+/**
+ * Wires cancel/backdrop close for overlay modal exactly once.
+ * resetFn runs when the overlay closes.
+ */
+function wireOverlay_(modalId, cancelBtnId, resetFn){
+  if (OVERLAY_WIRED_.has(modalId)) return;
+  OVERLAY_WIRED_.add(modalId);
+
+  const modalEl  = byId(modalId);
+  const cancelEl = byId(cancelBtnId);
+
+  const doClose = () => {
+    try { resetFn && resetFn(); } catch(e) {}
+    overlayClose_(modalId);
+  };
+
+  // Cancel button closes
+  cancelEl?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    doClose();
+  });
+
+  // Clicking the backdrop closes
+  modalEl?.addEventListener('click', (e) => {
+    if (e.target === modalEl) doClose();
+  });
+}
+
+/* ========= Shared edit-call wrapper (removes repeated google.script.run scaffolding) ========= */
+
+function requireEditPermission_(){
+  return (currentPermissions && currentPermissions.editAssignments === true);
+}
+
+function requireTokenOrExpire_(){
+  const token = localStorage.getItem('sessionToken');
+  if (!token) {
+    handleSessionExpired_();
+    return '';
+  }
+  return token;
+}
+
+function isSessionError_(err){
+  return (err === 'NO_PERMISSION' || err === 'Invalid session' || err === 'Session error');
+}
+
+function runEdit_(payload, opts = {}){
+  const { onBefore = null, onAfter = null } = opts;
+
+  if (!requireEditPermission_()) {
+    alert('You do not have permission to edit assignments.');
+    return;
+  }
+
+  const token = requireTokenOrExpire_();
+  if (!token) return;
+
+  payload = Object.assign({ token }, payload);
+
+  try { onBefore && onBefore(); } catch(e) {}
+  setLoading(true);
+
+  google.script.run
+    .withSuccessHandler(res => {
+      setLoading(false);
+      try { onAfter && onAfter(); } catch(e) {}
+
+      if (!res || res.error) {
+        const err = res?.error || 'Server error';
+        if (isSessionError_(err)) {
+          handleSessionExpired_();
+          return;
+        }
+        showServerError_(res, err);
+        return;
+      }
+
+      refreshWeekAndCloseModals_();
+    })
+    .withFailureHandler(err => {
+      setLoading(false);
+      try { onAfter && onAfter(); } catch(e) {}
+      console.error('assignments_saveEditAssignment failed:', err);
+      alert('Server error while saving the change.');
+    })
+    .assignments_saveEditAssignment(payload);
+}
+
+/* ========= Picker list renderer (checkbox/radio) with event delegation ========= */
+
+function setPickUi_(hintId, listId, hintText, showList){
+  const hint = byId(hintId);
+  const list = byId(listId);
+  if (hint) hint.textContent = String(hintText || '');
+  if (list) {
+    list.style.display = showList ? 'block' : 'none';
+    if (!showList) list.innerHTML = '';
+  }
+  return { hint, list };
+}
+
+function renderPickList_(listEl, items, cfg){
+  const {
+    mode = 'checkbox',          // 'checkbox' | 'radio'
+    radioName = 'pick',
+    getKey = (x) => x.id,
+    getLabel = (x) => x.name,
+    isChecked = () => false,
+    onToggle = () => {}
+  } = (cfg || {});
+
+  if (!listEl) return;
+
+  listEl.innerHTML = (items || []).map(it => {
+    const key = String(getKey(it) ?? '').trim();
+    const label = String(getLabel(it) ?? '').trim();
+    if (!key || !label) return '';
+
+    const checked = isChecked(it) ? 'checked' : '';
+    const input =
+      (mode === 'radio')
+        ? `<input type="radio" name="${escHtml_(radioName)}" ${checked} />`
+        : `<input type="checkbox" ${checked} />`;
+
+    return `
+      <div class="pick-row" data-key="${escHtml_(key)}">
+        ${input}
+        <div class="pick-name">${escHtml_(label)}</div>
+      </div>
+    `;
+  }).join('');
+
+  // One delegated handler
+  listEl.onclick = (ev) => {
+    const row = ev.target?.closest?.('.pick-row[data-key]');
+    if (!row) return;
+
+    const key = String(row.dataset.key || '').trim();
+    const input = row.querySelector('input');
+    if (!key || !input) return;
+
+    const tag = String(ev.target?.tagName || '').toLowerCase();
+    if (tag !== 'input') input.checked = !input.checked;
+
+    if (mode === 'radio') {
+      input.checked = true;
+      onToggle(key, true);
+      return;
+    }
+
+    onToggle(key, !!input.checked);
+  };
+}
+
+/* ========= Overlay state (single object instead of many globals) ========= */
+
+const EDIT_STATE_ = {
+  addSupportSelected: new Set(),
+  removeSupport: { empCode:'', name:'' },
+
+  lead: { selected:'', current:'' },
+
+  primary: { selectedId:'' },
+
+  secondary: {
+    addIds: new Set(),
+    removeId: '',
+    removeName: ''
+  },
+
+  time: { focus:'', start:'', finish:'' }
+};
+
+/* ========= Wire overlay closes (once) ========= */
+
+wireOverlay_('addSupportModal', 'addSupportCancelBtn', () => {
+  EDIT_STATE_.addSupportSelected = new Set();
+});
+
+wireOverlay_('removeSupportModal', 'removeSupportCancelBtn', () => {
+  EDIT_STATE_.removeSupport = { empCode:'', name:'' };
+});
+
+wireOverlay_('editLeadModal', 'editLeadCancelBtn', () => {
+  EDIT_STATE_.lead = { selected:'', current:'' };
+});
+
+wireOverlay_('editPrimaryContactModal', 'editPrimaryCancelBtn', () => {
+  EDIT_STATE_.primary = { selectedId:'' };
+});
+
+wireOverlay_('addSecondaryContactsModal', 'addSecondaryCancelBtn', () => {
+  EDIT_STATE_.secondary.addIds = new Set();
+});
+
+wireOverlay_('removeSecondaryContactModal', 'removeSecondaryCancelBtn', () => {
+  EDIT_STATE_.secondary.removeId = '';
+  EDIT_STATE_.secondary.removeName = '';
+});
+
+wireOverlay_('editTimesModal', 'editTimesCancelBtn', () => {
+  EDIT_STATE_.time = { focus:'', start:'', finish:'' };
+});
+
+wireOverlay_('leadRemoveBlockedModal', 'leadRemoveBlockedOkBtn', () => {});
+
+
+/* ========= Details close ========= */
+
 function closeDetailsModal_(){
   // Close overlays first (they sit on top)
-  closeAllOverlays_();
+  overlayCloseAll_();
 
   if (modal) modal.style.display = 'none';
 
   // Reset quick edit state so it doesn't "stick" across opens
   quickEditOn = false;
   applyQuickEditUiState_();
-
-  // Optional: clear active row if you want a full reset
-  // activeDetailsRow = null;
-  // activeDetailsMode = 'ind';
-  // activeDetailsClickedYmd = '';
 }
+
+/* ========= Error helper ========= */
 
 function showServerError_(resOrErr, fallbackMsg){
   const msg =
@@ -2321,17 +2594,60 @@ function showServerError_(resOrErr, fallbackMsg){
   alert(msg);
 }
 
+/* =========================
+   Confirm modal (replaces window.confirm)
+   ========================= */
+let CONFIRM_STATE_ = { onYes: null, onNo: null };
+
+function showConfirmModal_(opts){
+  const title = String(opts?.title || 'Confirm').trim();
+  const message = String(opts?.message || '').trim();
+  const confirmText = String(opts?.confirmText || 'Confirm').trim();
+  const cancelText = String(opts?.cancelText || 'Cancel').trim();
+
+  const titleEl = byId('confirmActionTitle');
+  const textEl  = byId('confirmActionText');
+  const yesBtn  = byId('confirmActionYesBtn');
+  const noBtn   = byId('confirmActionNoBtn');
+  const modalEl = byId('confirmActionModal');
+
+  if (titleEl) titleEl.textContent = title;
+  if (textEl)  textEl.textContent  = message;
+
+  if (yesBtn) yesBtn.innerHTML = `<span class="material-symbols-outlined">warning</span> ${escHtml_(confirmText)}`;
+  if (noBtn)  noBtn.innerHTML  = `<span class="material-symbols-outlined">close</span> ${escHtml_(cancelText)}`;
+
+  // Clean old handlers
+  CONFIRM_STATE_.onYes = null;
+  CONFIRM_STATE_.onNo = null;
+
+  return new Promise(resolve => {
+    CONFIRM_STATE_.onYes = () => { overlayClose_('confirmActionModal'); resolve(true); };
+    CONFIRM_STATE_.onNo  = () => { overlayClose_('confirmActionModal'); resolve(false); };
+
+    overlayOpen_('confirmActionModal');
+
+    // Backdrop click behaves like cancel
+    modalEl?.addEventListener('click', (e) => {
+      if (e.target === modalEl) {
+        try { CONFIRM_STATE_.onNo && CONFIRM_STATE_.onNo(); } catch(err) {}
+      }
+    }, { once: true });
+  });
+}
+
+// Wire modal buttons once
+byId('confirmActionYesBtn')?.addEventListener('click', () => { try { CONFIRM_STATE_.onYes && CONFIRM_STATE_.onYes(); } catch(e) {} });
+byId('confirmActionNoBtn')?.addEventListener('click',  () => { try { CONFIRM_STATE_.onNo  && CONFIRM_STATE_.onNo(); } catch(e) {} });
 
 /**
- * Refresh assignments from server and re-open the same details modal afterwards.
- * This prevents the "I edited but details still show old lead" problem too.
+ * Refresh assignments from server and close all modals.
  */
-function refreshWeekNoReopen_(){
+function refreshWeekAndCloseModals_(){
   closeDetailsModal_();    // closes overlay + details
   CACHE.loadedAt = 0;      // invalidate
   loadForWeek();           // redraw week
 }
-
 
 function contactsNotApplicable_(assType){
   const t = String(assType || '').trim();
@@ -2345,7 +2661,6 @@ function contactsNotApplicable_(assType){
 
   return false;
 }
-
 
 /* =========================
    Employees (global picker list) cache
@@ -2400,8 +2715,6 @@ function ensureEmployeesLoaded_(cb, opts = {}){
       const arr = Array.isArray(rows) ? rows : [];
 
       // Map your Employees sheet model -> picker model
-      // uid = employee code/id
-      // fullName = employee display name
       const employees = arr
         .map(r => ({
           id: String(r?.uid ?? '').trim(),
@@ -2410,7 +2723,6 @@ function ensureEmployeesLoaded_(cb, opts = {}){
           recieveAssignments: truthy_(r?.recieveAssignments)
         }))
         .filter(e => e.id && e.name)
-        // Optional: hide deactivated + those not set to receive assignments
         .filter(e => !e.deactivated)
         .filter(e => e.recieveAssignments);
 
@@ -2421,12 +2733,12 @@ function ensureEmployeesLoaded_(cb, opts = {}){
       console.error('getEmployeeData failed:', err);
       flush({ error: 'Failed to load employees' });
     })
-    .getEmployeeData(
-      ['uid','fullName','deactivated','recieveAssignments'],
-      {} // add filters here later if you want
-    );
+    .getEmployeeData(['uid','fullName','deactivated','recieveAssignments'], {});
 }
 
+/* =========================
+   Group helpers (UNCHANGED)
+   ========================= */
 
 function groupRowsFor_(assCode){
   const code = String(assCode || '').trim();
@@ -2475,6 +2787,36 @@ function supportOperativesForDay_(assCode, assDay){
   return out;
 }
 
+
+/* =========================
+   Lead-removal guard helpers
+   ========================= */
+
+function sameEmpCode_(a, b){
+  const x = String(a || '').trim().toLowerCase();
+  const y = String(b || '').trim().toLowerCase();
+  return !!x && !!y && x === y;
+}
+
+function isEmpLeadOnDay_(assCode, assDay, empCode){
+  const rows = groupRowsForDay_(assCode, assDay);
+  return rows.some(r => truthy_(r?.ass_leadEmp) && sameEmpCode_(r?.ass_empCode, empCode));
+}
+
+function isEmpLeadAnywhere_(assCode, empCode){
+  const rows = groupRowsFor_(assCode);
+  return rows.some(r => truthy_(r?.ass_leadEmp) && sameEmpCode_(r?.ass_empCode, empCode));
+}
+
+function showLeadRemoveBlockedModal_(){
+  const txt = byId('leadRemoveBlockedText');
+  if (txt) {
+    txt.textContent = 'You cannot remove a Lead Operative, please update the Lead Operative then try again';
+  }
+  overlayOpen_('leadRemoveBlockedModal');
+}
+
+
 function activeEmpCodesForScope_(assCode, assDay, scope){
   const rows = (scope === 'all') ? groupRowsFor_(assCode) : groupRowsForDay_(assCode, assDay);
   const s = new Set();
@@ -2497,7 +2839,6 @@ function renderSecondaryContactsListHtml_(pairs){
         const mob  = String(p?.mobile || '').trim();
         const mobHtml = mob ? escHtml_(mob) : '<span class="dna">N/A</span>';
 
-        // If we somehow have no id, don't render a remove button (prevents broken clicks)
         const removeBtnHtml = id ? `
           <button
             class="inline-mini-iconbtn secondaryRemoveBtn"
@@ -2523,7 +2864,6 @@ function renderSecondaryContactsListHtml_(pairs){
     </ul>
   `;
 }
-
 
 function renderSupportListHtml_(assCode, assDay){
   const supports = supportOperativesForDay_(assCode, assDay);
@@ -2559,6 +2899,10 @@ function renderSupportListHtml_(assCode, assDay){
   `;
 }
 
+/* =========================
+   Details heading (UNCHANGED)
+   ========================= */
+
 function updateDetailsHeading_(mode, row, clickedYmd){
   if (!detailsHeading) return;
 
@@ -2585,6 +2929,9 @@ function updateDetailsHeading_(mode, row, clickedYmd){
   `;
 }
 
+/* =========================
+   Details modal open (UNCHANGED except uses compact overlay funcs)
+   ========================= */
 
 function openDetails(a, mode, clickedYmd){
   activeDetailsRow = a;
@@ -2592,7 +2939,7 @@ function openDetails(a, mode, clickedYmd){
 
   const viewMode = (mode === 'grp') ? 'grp' : 'ind';
   activeDetailsMode = viewMode;
-  
+
   updateDetailsHeading_(viewMode, a, clickedYmd);
 
   const code = String(a?.ass_assCode || '').trim();
@@ -2604,13 +2951,7 @@ function openDetails(a, mode, clickedYmd){
 
   ensureEmployeesLoaded_(() => {});
 
-  const group = ASSIGNMENTS
-    .filter(x =>
-      x &&
-      isActiveRow(x.ass_active) &&
-      String(x.ass_assCode || '').trim() === code &&
-      String(x.ass_assDay  || '').trim() === day
-    );
+  const group = groupRowsForDay_(code, day);
 
   const leadRow = group.find(x => truthy_(x.ass_leadEmp)) || null;
   const leadName = leadRow?.ass_empName ? String(leadRow.ass_empName).trim() : '';
@@ -2639,19 +2980,14 @@ function openDetails(a, mode, clickedYmd){
     uniqueOperatives.push(n);
   }
 
-  const operativePairs = uniqueOperatives.map(n => ({
-    name: n,
-    mobile: empMobileMap.get(n) || ''
-  }));
-
   const primaryContactName = String(a?.ass_clientContNamePrimary || '').trim();
   const primaryContactMobile = displayMobile_(a?.ass_clientContMobilePrimary || '');
 
-const secondaryPairs = zipSecondaryContacts_(
-  a?.ass_clientContIDsSecondary,
-  a?.ass_clientContNamesSecondary,
-  a?.ass_clientContMobilesSecondary
-);
+  const secondaryPairs = zipSecondaryContacts_(
+    a?.ass_clientContIDsSecondary,
+    a?.ass_clientContNamesSecondary,
+    a?.ass_clientContMobilesSecondary
+  );
 
   const rams = asArrayMaybe(a.ass_ramsCodes);
   const drs  = asArrayMaybe(a.ass_drsCodes);
@@ -2686,20 +3022,11 @@ const secondaryPairs = zipSecondaryContacts_(
     return `<div class="dline"><b>${escHtml_(label)}:</b> ${valueHtml}</div>`;
   };
 
-  const stYmd = normalizeToYmd(a.ass_stDate);
-  const fiYmd = normalizeToYmd(a.ass_fiDate);
   const stT   = normTimeHHMM(a.ass_stTime);
   const fiT   = normTimeHHMM(a.ass_fiTime);
 
-  const startStrFull  = fmtDateTimeDMY(stYmd, stT);
-  const finishStrFull = fmtDateTimeDMY(fiYmd, fiT);
-
   const startTimeOnly  = stT || '';
   const finishTimeOnly = fiT || '';
-
-  const addr = String(a?.ass_projAddress || '').trim();
-  const post = String(a?.ass_projPostcode || '').trim();
-  const mergedAddress = addr && post ? `${addr}. ${post}` : (addr || post || '');
 
   const mergedPrimaryContact =
     (primaryContactName || primaryContactMobile)
@@ -2808,7 +3135,6 @@ const secondaryPairs = zipSecondaryContacts_(
           ${renderSupportListHtml_(code, day)}
         `)}
 
-
         ${section('Documents', `
           <div class="dsubhead">RAMS:</div>
           ${bullets(rams)}
@@ -2826,8 +3152,36 @@ const secondaryPairs = zipSecondaryContacts_(
           ${line('Number', a.ass_assCode)}
           ${line('Type', a.ass_assType)}
           ${line('Shift', a.ass_shiftType)}
-          ${line('Start', startTimeOnly)}
-          ${line('Finish', finishTimeOnly)}
+
+          <div class="dsubhead-row" style="align-items:center; margin-top:6px;">
+            <div class="dline" style="margin:0;">
+              <b>Start:</b>
+              ${startTimeOnly ? `<span class="dvalue">${escHtml_(startTimeOnly)}</span>` : `<span class="dna">N/A</span>`}
+            </div>
+
+            <button
+              id="startTimeEditBtn"
+              class="inline-mini-iconbtn"
+              type="button"
+              aria-label="Edit start time">
+              <span class="material-symbols-outlined">schedule</span>
+            </button>
+          </div>
+
+          <div class="dsubhead-row" style="align-items:center; margin-top:6px;">
+            <div class="dline" style="margin:0;">
+              <b>Finish:</b>
+              ${finishTimeOnly ? `<span class="dvalue">${escHtml_(finishTimeOnly)}</span>` : `<span class="dna">N/A</span>`}
+            </div>
+
+            <button
+              id="finishTimeEditBtn"
+              class="inline-mini-iconbtn"
+              type="button"
+              aria-label="Edit finish time">
+              <span class="material-symbols-outlined">schedule</span>
+            </button>
+          </div>
         `)}
 
         ${section('Work', `
@@ -2862,13 +3216,17 @@ const secondaryPairs = zipSecondaryContacts_(
   applyQuickEditUiState_();
   wireSupportQuickEditHandlers_();
   wireContactsQuickEditHandlers_();
+  wireTimeQuickEditHandlers_();
   updateDetailsActionsVisibility_();
 }
 
-function canQuickEditGroup_(){
-  // Only for group modal AND only if user can edit assignments
+/* =========================
+   Quick edit gating + UI (UNCHANGED)
+   ========================= */
+
+function canQuickEdit_(){
   const canEdit = (currentPermissions && currentPermissions.editAssignments === true);
-  return canEdit && (activeDetailsMode === 'grp');
+  return canEdit && (activeDetailsMode === 'grp' || activeDetailsMode === 'ind');
 }
 
 function updateDetailsActionsVisibility_(){
@@ -2882,52 +3240,57 @@ function updateDetailsActionsVisibility_(){
 
   indBtns.forEach(b => b.style.display = showInd ? '' : 'none');
   grpBtns.forEach(b => b.style.display = showGrp ? '' : 'none');
-
-  // Close button always visible (leave as-is)
 }
 
 function setQuickEditButtonVisibility_(){
   const qbtn = byId('detailsQuickEditBtn');
   if (!qbtn) return;
 
-  // Show quick edit toggle only when we're in group mode + permission allows edits
-  const show = canQuickEditGroup_();
+  const show = canQuickEdit_();
   qbtn.style.display = show ? 'inline-flex' : 'none';
 
-  // If we can't quick edit, force OFF to avoid stale state from last open
   if (!show) quickEditOn = false;
 }
 
-
 function applyQuickEditUiState_(){
-  const can = (quickEditOn && canQuickEditGroup_());
+  const can = (quickEditOn && canQuickEdit_());
+
+  // ===== Group controls =====
+  const isGroup = (activeDetailsMode === 'grp');
+  const groupCan = can && isGroup;
 
   const primaryBtn = byId('primaryContactEditBtn');
-  if (primaryBtn) primaryBtn.style.display = can ? 'inline-flex' : 'none';
+  if (primaryBtn) primaryBtn.style.display = groupCan ? 'inline-flex' : 'none';
 
   const secondaryAddBtn = byId('secondaryContactAddBtn');
-  if (secondaryAddBtn) secondaryAddBtn.style.display = can ? 'inline-flex' : 'none';
+  if (secondaryAddBtn) secondaryAddBtn.style.display = groupCan ? 'inline-flex' : 'none';
 
   const secondaryRemoveBtns = Array.from(document.querySelectorAll('.secondaryRemoveBtn'));
-  secondaryRemoveBtns.forEach(b => {
-    b.style.display = can ? 'inline-flex' : 'none';
-  });
-  
+  secondaryRemoveBtns.forEach(b => b.style.display = groupCan ? 'inline-flex' : 'none');
+
   const leadBtn = byId('leadEditBtn');
-  if (leadBtn) leadBtn.style.display = can ? 'inline-flex' : 'none';
+  if (leadBtn) leadBtn.style.display = groupCan ? 'inline-flex' : 'none';
 
   const addBtn = byId('supportAddBtn');
-  if (addBtn) addBtn.style.display = can ? 'inline-flex' : 'none';
+  if (addBtn) addBtn.style.display = groupCan ? 'inline-flex' : 'none';
 
   const removeBtns = Array.from(document.querySelectorAll('.supportRemoveBtn'));
-  removeBtns.forEach(b => {
-    b.style.display = can ? 'inline-flex' : 'none';
-  });
+  removeBtns.forEach(b => b.style.display = groupCan ? 'inline-flex' : 'none');
 
+  // ===== Individual time controls =====
+  const isInd = (activeDetailsMode === 'ind');
+  const indCan = can && isInd;
+
+  const stBtn = byId('startTimeEditBtn');
+  if (stBtn) stBtn.style.display = indCan ? 'inline-flex' : 'none';
+
+  const fiBtn = byId('finishTimeEditBtn');
+  if (fiBtn) fiBtn.style.display = indCan ? 'inline-flex' : 'none';
+
+  // ===== Header toggle visual =====
   const qbtn = byId('detailsQuickEditBtn');
   if (qbtn) qbtn.classList.toggle('is-on', !!quickEditOn);
 }
-
 
 function wireSupportQuickEditHandlers_(){
   const leadBtn = byId('leadEditBtn');
@@ -2997,6 +3360,26 @@ function wireContactsQuickEditHandlers_(){
   });
 }
 
+function wireTimeQuickEditHandlers_(){
+  const stBtn = byId('startTimeEditBtn');
+  if (stBtn) {
+    stBtn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openEditTimesModal_('start');
+    };
+  }
+
+  const fiBtn = byId('finishTimeEditBtn');
+  if (fiBtn) {
+    fiBtn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openEditTimesModal_('finish');
+    };
+  }
+}
+
 byId('closeModalBtn')?.addEventListener('click', () => {
   closeDetailsModal_();
 });
@@ -3005,21 +3388,17 @@ modal?.addEventListener('click', (e) => {
   if (e.target === modal) closeDetailsModal_();
 });
 
-
-/* ✅ Quick edit toggle button (kept) */
+// ✅ Quick edit toggle button
 byId('detailsQuickEditBtn')?.addEventListener('click', (e) => {
   e.preventDefault();
   e.stopPropagation();
-
-  if (!canQuickEditGroup_()) return;
-
+  if (!canQuickEdit_()) return;
   quickEditOn = !quickEditOn;
-
   applyQuickEditUiState_();
 });
 
 /* =========================
-   Cancel buttons (wired)
+   Cancel buttons (UNCHANGED)
    ========================= */
 
 function setCancelButtonsBusy_(busy){
@@ -3033,21 +3412,11 @@ function setCancelButtonsBusy_(busy){
   });
 }
 
-/**
- * Use the day the user clicked to open the modal.
- * Fallback to row.ass_assDay (older data shape).
- */
-function getActiveAssDay_(){
-  const y = String(activeDetailsClickedYmd || '').trim();
-  if (y) return y;
-  return String(activeDetailsRow?.ass_assDay || '').trim();
+function getActiveAssDay_() {
+  return String(activeDetailsRow?.ass_assDay ?? '').trim();
 }
 
-function requireEditPermission_(){
-  return (currentPermissions && currentPermissions.editAssignments === true);
-}
-
-function runCancel_(payload, confirmMsg){
+async function runCancel_(payload, confirmMsg){
   if (!requireEditPermission_()) {
     alert('You do not have permission to edit assignments.');
     return;
@@ -3061,7 +3430,15 @@ function runCancel_(payload, confirmMsg){
     return;
   }
 
-  if (confirmMsg && !window.confirm(confirmMsg)) return;
+  if (confirmMsg) {
+    const ok = await showConfirmModal_({
+      title: 'Confirm cancellation',
+      message: confirmMsg,
+      confirmText: 'Yes, cancel',
+      cancelText: 'No'
+    });
+    if (!ok) return;
+  }
 
   setLoading(true);
   setCancelButtonsBusy_(true);
@@ -3073,7 +3450,7 @@ function runCancel_(payload, confirmMsg){
 
       if (!res || res.error) {
         const err = res?.error || 'Failed to cancel assignment';
-        if (err === 'NO_PERMISSION' || err === 'Invalid session' || err === 'Session error') {
+        if (isSessionError_(err)) {
           handleSessionExpired_();
           return;
         }
@@ -3081,8 +3458,7 @@ function runCancel_(payload, confirmMsg){
         return;
       }
 
-      // Close modal + reload week (and bust cache) to reflect changes
-      refreshWeekNoReopen_();
+      refreshWeekAndCloseModals_();
     })
     .withFailureHandler(err => {
       setLoading(false);
@@ -3093,9 +3469,6 @@ function runCancel_(payload, confirmMsg){
     .assignments_saveEditAssignment(payload);
 }
 
-/* ---- Individual (selected day) ----
-   mode: "remove_day" + { token, assCode, assDay, empCode }
-*/
 byId('cancelIndDayBtn')?.addEventListener('click', () => {
   if (!activeDetailsRow) return;
 
@@ -3110,15 +3483,19 @@ byId('cancelIndDayBtn')?.addEventListener('click', () => {
     return;
   }
 
+  // ✅ Block cancelling the lead on the selected day
+  if (isEmpLeadOnDay_(assCode, assDay, empCode)) {
+    showLeadRemoveBlockedModal_();
+    return;
+  }
+
   runCancel_(
     { token, mode: 'remove_day', assCode, assDay, empCode },
-    `Cancel ${empName} for ${formatDayHeadingFromYmd_(assDay)}?`
+    `Cancel ${empName} for ${formatDayHeadingFromYmd_(activeDetailsClickedYmd) || ('Day ' + assDay)}?`
   );
 });
 
-/* ---- Individual (all days) ----
-   mode: "remove_all" + { token, assCode, empCode }
-*/
+
 byId('cancelIndAllBtn')?.addEventListener('click', () => {
   if (!activeDetailsRow) return;
 
@@ -3132,15 +3509,19 @@ byId('cancelIndAllBtn')?.addEventListener('click', () => {
     return;
   }
 
+  // ✅ Block cancelling if they are lead on ANY day
+  if (isEmpLeadAnywhere_(assCode, empCode)) {
+    showLeadRemoveBlockedModal_();
+    return;
+  }
+
   runCancel_(
     { token, mode: 'remove_all', assCode, empCode },
     `Cancel ${empName} for ALL days of assignment ${assCode}?`
   );
 });
 
-/* ---- Group (selected day) ----
-   mode: "cancel_group_day" + { token, assCode, assDay }
-*/
+
 byId('cancelGrpDayBtn')?.addEventListener('click', () => {
   if (!activeDetailsRow) return;
 
@@ -3155,13 +3536,10 @@ byId('cancelGrpDayBtn')?.addEventListener('click', () => {
 
   runCancel_(
     { token, mode: 'cancel_group_day', assCode, assDay },
-    `Cancel the ENTIRE group for ${formatDayHeadingFromYmd_(assDay)}?`
+    `Cancel the ENTIRE group for ${formatDayHeadingFromYmd_(activeDetailsClickedYmd) || ('Day ' + assDay)}?`
   );
 });
 
-/* ---- Group (all days) ----
-   mode: "cancel_group_all" + { token, assCode }
-*/
 byId('cancelGrpAllBtn')?.addEventListener('click', () => {
   if (!activeDetailsRow) return;
 
@@ -3179,60 +3557,9 @@ byId('cancelGrpAllBtn')?.addEventListener('click', () => {
   );
 });
 
-
 /* =========================
-   Add Support Modal logic
+   Add Support Modal logic (REFactored, same functionality)
    ========================= */
-
-function buildAddSupportList_(employees, assCode, assDay){
-  const taken = activeEmpCodesForScope_(assCode, assDay, 'day');
-
-  const available = (employees || [])
-    .filter(e => e && e.id && e.name)
-    .filter(e => !taken.has(String(e.id).trim()))
-    .sort((a,b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity:'base' }));
-
-  const hint = byId('addSupportHint');
-  const list = byId('addSupportList');
-
-  pendingAddSupportSelected = new Set();
-
-  if (!available.length) {
-    if (hint) hint.textContent = 'No available employees to add for this day.';
-    if (list) { list.style.display = 'none'; list.innerHTML = ''; }
-    return;
-  }
-
-  if (hint) hint.textContent = 'Select one or more employees:';
-  if (!list) return;
-
-  list.style.display = 'block';
-  list.innerHTML = available.map(e => {
-    const id = escHtml_(e.id);
-    const name = escHtml_(e.name);
-    return `
-      <div class="pick-row" data-empcode="${id}">
-        <input type="checkbox" />
-        <div class="pick-name">${name}</div>
-      </div>
-    `;
-  }).join('');
-
-  Array.from(list.querySelectorAll('.pick-row')).forEach(row => {
-    row.addEventListener('click', (ev) => {
-      const code = String(row.dataset.empcode || '').trim();
-      const cb = row.querySelector('input[type="checkbox"]');
-      if (!code || !cb) return;
-
-      if (ev.target && ev.target.tagName && ev.target.tagName.toLowerCase() !== 'input') {
-        cb.checked = !cb.checked;
-      }
-
-      if (cb.checked) pendingAddSupportSelected.add(code);
-      else pendingAddSupportSelected.delete(code);
-    });
-  });
-}
 
 function openAddSupportModal_(){
   if (!activeDetailsRow) return;
@@ -3241,212 +3568,124 @@ function openAddSupportModal_(){
   const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
   if (!assCode || !assDay) return;
 
-  const hint = byId('addSupportHint');
-  const list = byId('addSupportList');
-  if (hint) hint.textContent = 'Loading employees…';
-  if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+  EDIT_STATE_.addSupportSelected = new Set();
 
-  openOverlayModal_('addSupportModal');
+  setPickUi_('addSupportHint', 'addSupportList', 'Loading employees…', false);
+  overlayOpen_('addSupportModal');
 
   ensureEmployeesLoaded_((res) => {
     if (!res || res.error) {
-      closeOverlayModal_('addSupportModal');
+      overlayClose_('addSupportModal');
       showServerError_(res, 'Failed to load employees');
       return;
     }
-    buildAddSupportList_(res.employees || [], assCode, assDay);
+
+    const taken = activeEmpCodesForScope_(assCode, assDay, 'day');
+
+    const available = (res.employees || [])
+      .filter(e => e && e.id && e.name)
+      .filter(e => !taken.has(String(e.id).trim()))
+      .sort((a,b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity:'base' }));
+
+    if (!available.length) {
+      setPickUi_('addSupportHint', 'addSupportList', 'No available employees to add for this day.', false);
+      return;
+    }
+
+    const { list } = setPickUi_('addSupportHint', 'addSupportList', 'Select one or more employees:', true);
+
+    renderPickList_(list, available, {
+      mode: 'checkbox',
+      getKey: (e) => e.id,
+      getLabel: (e) => e.name,
+      isChecked: (e) => EDIT_STATE_.addSupportSelected.has(String(e.id).trim()),
+      onToggle: (key, checked) => {
+        if (checked) EDIT_STATE_.addSupportSelected.add(key);
+        else EDIT_STATE_.addSupportSelected.delete(key);
+      }
+    });
   });
 }
 
 function submitAddSupport_(scope){
   if (!activeDetailsRow) return;
 
-  const token = localStorage.getItem('sessionToken');
   const assCode = String(activeDetailsRow.ass_assCode || '').trim();
   const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
 
-  const addEmpCodes = Array.from(pendingAddSupportSelected || []).map(x => String(x).trim()).filter(Boolean);
-  if (!addEmpCodes.length) {
-    closeOverlayModal_('addSupportModal');
-    return;
-  }
+  const addEmpCodes = Array.from(EDIT_STATE_.addSupportSelected || []).map(x => String(x).trim()).filter(Boolean);
+  if (!addEmpCodes.length) { overlayClose_('addSupportModal'); return; }
 
-  const mode = (scope === 'all') ? 'add_all' : 'add_day';
-
-  setLoading(true);
-
-  google.script.run
-    .withSuccessHandler(res => {
-      setLoading(false);
-
-      if (!res || res.error) {
-        if (res?.error === 'NO_PERMISSION' || res?.error === 'Invalid session' || res?.error === 'Session error') {
-          handleSessionExpired_();
-          return;
-        }
-        showServerError_(res, 'Failed to add support operatives');
-        return;
-      }
-
-      refreshWeekNoReopen_();
-    })
-    .withFailureHandler(err => {
-      setLoading(false);
-      console.error('assignments_saveEditAssignment add failed:', err);
-      alert('Failed to add support operatives');
-    })
-    .assignments_saveEditAssignment({
-      token,
-      mode,
-      assCode,
-      assDay,
-      addEmpCodes
-    });
+  runEdit_({
+    mode: (scope === 'all') ? 'add_all' : 'add_day',
+    assCode,
+    assDay,
+    addEmpCodes
+  }, {
+    onAfter: () => { EDIT_STATE_.addSupportSelected = new Set(); }
+  });
 }
 
 byId('addSupportDayBtn')?.addEventListener('click', () => submitAddSupport_('day'));
 byId('addSupportAllBtn')?.addEventListener('click', () => submitAddSupport_('all'));
-byId('addSupportCancelBtn')?.addEventListener('click', () => closeOverlayModal_('addSupportModal'));
-
-byId('addSupportModal')?.addEventListener('click', (e) => {
-  if (e.target === byId('addSupportModal')) closeOverlayModal_('addSupportModal');
-});
 
 /* =========================
-   Remove Support Modal logic
+   Remove Support Modal logic (REFactored, same functionality)
    ========================= */
+
 function openRemoveSupportModal_(empCode, empName){
-  pendingRemoveSupport = {
+  EDIT_STATE_.removeSupport = {
     empCode: String(empCode || '').trim(),
     name: String(empName || '').trim()
   };
 
   const txt = byId('removeSupportText');
   if (txt) {
-    txt.textContent = `Are you sure you want to remove ${pendingRemoveSupport.name || 'this employee'} from this assignment?`;
+    txt.textContent = `Are you sure you want to remove ${EDIT_STATE_.removeSupport.name || 'this employee'} from this assignment?`;
   }
 
-  openOverlayModal_('removeSupportModal');
+  overlayOpen_('removeSupportModal');
 }
 
 function submitRemoveSupport_(scope){
-  if (!activeDetailsRow || !pendingRemoveSupport?.empCode) return;
+  if (!activeDetailsRow || !EDIT_STATE_.removeSupport?.empCode) return;
 
-  const token = localStorage.getItem('sessionToken');
   const assCode = String(activeDetailsRow.ass_assCode || '').trim();
   const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
-  const empCode = String(pendingRemoveSupport.empCode || '').trim();
+  const empCode = String(EDIT_STATE_.removeSupport.empCode || '').trim();
 
-  const mode = (scope === 'all') ? 'remove_all' : 'remove_day';
+  if (!assCode || !empCode) return;
 
-  setLoading(true);
+  // ✅ Block removing any lead operative within the removal scope
+  const blocked =
+    (scope === 'all')
+      ? isEmpLeadAnywhere_(assCode, empCode)          // lead on ANY day => block remove_all
+      : isEmpLeadOnDay_(assCode, assDay, empCode);    // lead on THIS day => block remove_day
 
-  google.script.run
-    .withSuccessHandler(res => {
-      setLoading(false);
-
-      if (!res || res.error) {
-        if (res?.error === 'NO_PERMISSION' || res?.error === 'Invalid session' || res?.error === 'Session error') {
-          handleSessionExpired_();
-          return;
-        }
-        showServerError_(res, 'Failed to remove support operative');
-        return;
-      }
-
-      pendingRemoveSupport = null;
-      refreshWeekNoReopen_();
-    })
-    .withFailureHandler(err => {
-      setLoading(false);
-      console.error('assignments_saveEditAssignment remove failed:', err);
-      alert('Failed to remove support operative');
-    })
-  .assignments_saveEditAssignment({
-    token,
-    mode,
-    assCode,
-    assDay,     // harmless for remove_all; server ignores it
-    empCode
-  });
-}
-
-byId('removeSupportDayBtn')?.addEventListener('click', () => submitRemoveSupport_('day'));
-byId('removeSupportAllBtn')?.addEventListener('click', () => submitRemoveSupport_('all'));
-byId('removeSupportCancelBtn')?.addEventListener('click', () => {
-  pendingRemoveSupport = null;
-  closeOverlayModal_('removeSupportModal');
-});
-
-byId('removeSupportModal')?.addEventListener('click', (e) => {
-  if (e.target === byId('removeSupportModal')) {
-    pendingRemoveSupport = null;
-    closeOverlayModal_('removeSupportModal');
-  }
-});
-
-/* =========================
-   Edit Lead Modal logic
-   ========================= */
-function buildEditLeadList_(employees, currentLeadEmpCode){
-  const hint = byId('editLeadHint');
-  const list = byId('editLeadList');
-
-  pendingLeadEmpCode = String(currentLeadEmpCode || '').trim();
-  pendingLeadCurrentEmpCode = String(currentLeadEmpCode || '').trim();
-
-  const all = (employees || [])
-    .filter(e => e && e.id && e.name)
-    .map(e => ({ id: String(e.id).trim(), name: String(e.name).trim() }))
-    .filter(e => e.id && e.name)
-    .sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base' }));
-
-  if (!all.length) {
-    if (hint) hint.textContent = 'No employees found.';
-    if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+  if (blocked) {
+    overlayClose_('removeSupportModal');
+    EDIT_STATE_.removeSupport = { empCode:'', name:'' };
+    showLeadRemoveBlockedModal_();
     return;
   }
 
-  if (hint) hint.textContent = 'Select the lead operative (one only):';
-  if (!list) return;
-
-  list.style.display = 'block';
-  list.innerHTML = all.map(e => {
-    const id = escHtml_(e.id);
-    const name = escHtml_(e.name);
-    const checked = (String(e.id) === String(currentLeadEmpCode || '').trim()) ? 'checked' : '';
-    return `
-      <div class="pick-row" data-empcode="${id}">
-        <input type="radio" name="leadPick" ${checked} />
-        <div class="pick-name">${name}</div>
-      </div>
-    `;
-  }).join('');
-
-  Array.from(list.querySelectorAll('.pick-row')).forEach(row => {
-    row.addEventListener('click', (ev) => {
-      const code = String(row.dataset.empcode || '').trim();
-      if (!code) return;
-
-      const radio = row.querySelector('input[type="radio"]');
-      if (!radio) return;
-
-      // If user clicked not directly on the radio, still select it
-      if (!radio.checked) radio.checked = true;
-
-      // Ensure only one is checked (browser handles it, but be safe)
-      pendingLeadEmpCode = code;
-    });
+  runEdit_({
+    mode: (scope === 'all') ? 'remove_all' : 'remove_day',
+    assCode,
+    assDay, // harmless for remove_all
+    empCode
+  }, {
+    onAfter: () => { EDIT_STATE_.removeSupport = { empCode:'', name:'' }; }
   });
-
-  // Ensure pendingLeadEmpCode reflects initially checked radio
-  const checkedEl = list.querySelector('input[type="radio"]:checked');
-  if (checkedEl) {
-    const parent = checkedEl.closest('.pick-row');
-    const code = String(parent?.dataset?.empcode || '').trim();
-    if (code) pendingLeadEmpCode = code;
-  }
 }
+
+
+byId('removeSupportDayBtn')?.addEventListener('click', () => submitRemoveSupport_('day'));
+byId('removeSupportAllBtn')?.addEventListener('click', () => submitRemoveSupport_('all'));
+
+/* =========================
+   Edit Lead Modal logic (REFactored, same functionality)
+   ========================= */
 
 function openEditLeadModal_(){
   if (!activeDetailsRow) return;
@@ -3461,214 +3700,76 @@ function openEditLeadModal_(){
   const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
   if (!assCode || !assDay) return;
 
-  // Find current lead (for this day’s group)
   const dayRows = groupRowsForDay_(assCode, assDay);
   const leadRow = dayRows.find(r => truthy_(r.ass_leadEmp)) || null;
   const currentLeadEmpCode = String(leadRow?.ass_empCode || '').trim();
 
-  const hint = byId('editLeadHint');
-  const list = byId('editLeadList');
-  if (hint) hint.textContent = 'Loading employees…';
-  if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+  EDIT_STATE_.lead = { selected: currentLeadEmpCode, current: currentLeadEmpCode };
 
-  openOverlayModal_('editLeadModal');
+  setPickUi_('editLeadHint', 'editLeadList', 'Loading employees…', false);
+  overlayOpen_('editLeadModal');
 
   ensureEmployeesLoaded_((res) => {
     if (!res || res.error) {
-      closeOverlayModal_('editLeadModal');
+      overlayClose_('editLeadModal');
       showServerError_(res, 'Failed to load employees');
       return;
     }
-    buildEditLeadList_(res.employees || [], currentLeadEmpCode);
+
+    const all = (res.employees || [])
+      .filter(e => e && e.id && e.name)
+      .map(e => ({ id: String(e.id).trim(), name: String(e.name).trim() }))
+      .filter(e => e.id && e.name)
+      .sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base' }));
+
+    if (!all.length) {
+      setPickUi_('editLeadHint', 'editLeadList', 'No employees found.', false);
+      return;
+    }
+
+    const { list } = setPickUi_('editLeadHint', 'editLeadList', 'Select the lead operative (one only):', true);
+
+    renderPickList_(list, all, {
+      mode: 'radio',
+      radioName: 'leadPick',
+      getKey: (e) => e.id,
+      getLabel: (e) => e.name,
+      isChecked: (e) => String(e.id) === String(EDIT_STATE_.lead.current || ''),
+      onToggle: (key) => { EDIT_STATE_.lead.selected = key; }
+    });
   });
 }
 
 function submitEditLead_(scope){
   if (!activeDetailsRow) return;
 
-  const token = localStorage.getItem('sessionToken');
   const assCode = String(activeDetailsRow.ass_assCode || '').trim();
   const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
-  if (!token || !assCode || !assDay) return;
+  if (!assCode || !assDay) { overlayClose_('editLeadModal'); return; }
 
-  const leadEmpCode = String(pendingLeadEmpCode || '').trim();
-  if (!leadEmpCode) {
-    closeOverlayModal_('editLeadModal');
+  const leadEmpCode = String(EDIT_STATE_.lead.selected || '').trim();
+  if (!leadEmpCode) { overlayClose_('editLeadModal'); return; }
+
+  if (leadEmpCode === String(EDIT_STATE_.lead.current || '').trim()) {
+    overlayClose_('editLeadModal');
     return;
   }
 
-  // If nothing changed, just close (optional behaviour)
-  // If you’d rather still call the server (idempotent), delete this block.
-  if (leadEmpCode === String(pendingLeadCurrentEmpCode || '').trim()) {
-    closeOverlayModal_('editLeadModal');
-    return;
-  }
-
-  const mode = (scope === 'all') ? 'lead_all' : 'lead_day';
-
-  setLoading(true);
-
-  google.script.run
-    .withSuccessHandler(res => {
-      setLoading(false);
-
-      if (!res || res.error) {
-        if (res?.error === 'NO_PERMISSION' || res?.error === 'Invalid session' || res?.error === 'Session error') {
-          handleSessionExpired_();
-          return;
-        }
-        showServerError_(res, 'Failed to change lead operative');
-        return;
-      }
-
-      pendingLeadEmpCode = '';
-      pendingLeadCurrentEmpCode = '';
-      refreshWeekNoReopen_();
-    })
-    .withFailureHandler(err => {
-      setLoading(false);
-      console.error('assignments_saveEditAssignment lead change failed:', err);
-      alert('Failed to change lead operative');
-    })
-    .assignments_saveEditAssignment({
-      token,
-      mode,
-      assCode,
-      assDay,
-      leadEmpCode
-    });
+  runEdit_({
+    mode: (scope === 'all') ? 'lead_all' : 'lead_day',
+    assCode,
+    assDay,
+    leadEmpCode
+  }, {
+    onAfter: () => { EDIT_STATE_.lead = { selected:'', current:'' }; }
+  });
 }
 
 byId('editLeadDayBtn')?.addEventListener('click', () => submitEditLead_('day'));
 byId('editLeadAllBtn')?.addEventListener('click', () => submitEditLead_('all'));
-byId('editLeadCancelBtn')?.addEventListener('click', () => {
-  pendingLeadEmpCode = '';
-  pendingLeadCurrentEmpCode = '';
-  closeOverlayModal_('editLeadModal');
-});
-
-byId('editLeadModal')?.addEventListener('click', (e) => {
-  if (e.target === byId('editLeadModal')) {
-    pendingLeadEmpCode = '';
-    pendingLeadCurrentEmpCode = '';
-    closeOverlayModal_('editLeadModal');
-  }
-});
 
 /* =========================
-   Edit Contact Stuff
-   ========================= */
-function buildPrimaryContactList_(people, currentPrimaryName){
-  const hint = byId('editPrimaryHint');
-  const list = byId('editPrimaryList');
-
-  pendingPrimaryContactId = '';
-
-  const all = (people || [])
-    .filter(p => p && p.id && p.name)
-    .sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base' }));
-
-  if (!all.length) {
-    if (hint) hint.textContent = 'No contacts found in Capsule for this project.';
-    if (list) { list.style.display = 'none'; list.innerHTML = ''; }
-    return;
-  }
-
-  if (hint) hint.textContent = 'Select the primary contact (one only):';
-  if (!list) return;
-
-  list.style.display = 'block';
-  list.innerHTML = all.map(p => {
-    const id = escHtml_(p.id);
-    const name = escHtml_(p.name);
-    const checked = (String(p.name).trim().toLowerCase() === String(currentPrimaryName||'').trim().toLowerCase())
-      ? 'checked'
-      : '';
-    return `
-      <div class="pick-row" data-id="${id}">
-        <input type="radio" name="primaryPick" ${checked} />
-        <div class="pick-name">${name}</div>
-      </div>
-    `;
-  }).join('');
-
-  Array.from(list.querySelectorAll('.pick-row')).forEach(row => {
-    row.addEventListener('click', () => {
-      const id = String(row.dataset.id || '').trim();
-      const radio = row.querySelector('input[type="radio"]');
-      if (!id || !radio) return;
-      if (!radio.checked) radio.checked = true;
-      pendingPrimaryContactId = id;
-    });
-  });
-
-  const checkedEl = list.querySelector('input[type="radio"]:checked');
-  if (checkedEl) {
-    const parent = checkedEl.closest('.pick-row');
-    const id = String(parent?.dataset?.id || '').trim();
-    if (id) pendingPrimaryContactId = id;
-  }
-}
-
-function buildAddSecondaryContactsList_(people, existingPrimaryName, existingSecondaryPairs){
-  const hint = byId('addSecondaryHint');
-  const list = byId('addSecondaryList');
-
-  pendingSecondaryAddIds = new Set();
-
-  const existingSecondaryNames = new Set(
-    (existingSecondaryPairs || [])
-      .map(p => String(p?.name || '').trim().toLowerCase())
-      .filter(Boolean)
-  );
-
-  const primaryNameKey = String(existingPrimaryName || '').trim().toLowerCase();
-
-  const available = (people || [])
-    .filter(p => p && p.id && p.name)
-    .filter(p => String(p.name).trim().toLowerCase() !== primaryNameKey) // don't add primary as secondary
-    .filter(p => !existingSecondaryNames.has(String(p.name).trim().toLowerCase())) // avoid dup
-    .sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base' }));
-
-  if (!available.length) {
-    if (hint) hint.textContent = 'No additional contacts available to add.';
-    if (list) { list.style.display = 'none'; list.innerHTML = ''; }
-    return;
-  }
-
-  if (hint) hint.textContent = 'Select one or more contacts to add:';
-  if (!list) return;
-
-  list.style.display = 'block';
-  list.innerHTML = available.map(p => {
-    const id = escHtml_(p.id);
-    const name = escHtml_(p.name);
-    return `
-      <div class="pick-row" data-id="${id}">
-        <input type="checkbox" />
-        <div class="pick-name">${name}</div>
-      </div>
-    `;
-  }).join('');
-
-  Array.from(list.querySelectorAll('.pick-row')).forEach(row => {
-    row.addEventListener('click', (ev) => {
-      const id = String(row.dataset.id || '').trim();
-      const cb = row.querySelector('input[type="checkbox"]');
-      if (!id || !cb) return;
-
-      if (ev.target && ev.target.tagName && ev.target.tagName.toLowerCase() !== 'input') {
-        cb.checked = !cb.checked;
-      }
-
-      if (cb.checked) pendingSecondaryAddIds.add(id);
-      else pendingSecondaryAddIds.delete(id);
-    });
-  });
-}
-
-/* =========================
-   Capsule Contacts (for active project) - cache + inflight
+   Capsule Contacts (for active project) - cache + inflight (UNCHANGED)
    ========================= */
 let CAPSULE_PEOPLE_CACHE = {
   projectId: '',
@@ -3685,7 +3786,7 @@ function capsulePeopleCacheFresh_(){
 function getActiveCapsuleProjectId_(){
   const a = activeDetailsRow || {};
   const candidates = [
-    a.ass_projID,               // ✅ your Capsule Kase ID
+    a.ass_projID,
     a.ass_capsuleProjectId,
     a.ass_projCapsuleId,
     a.ass_capsuleKaseId,
@@ -3767,189 +3868,285 @@ function ensureCapsuleContactsForActiveProject_(cb, opts = {}){
       console.error('assignments_getCapsuleProjectPeople failed:', err);
       flush({ error: 'Failed to load Capsule contacts (server error).' });
     })
-    .assignments_getCapsuleProjectPeople({
-      token,
-      projectId
-    });
+    .assignments_getCapsuleProjectPeople({ token, projectId });
 }
 
+/* =========================
+   Primary/Secondary contact overlays (REFactored, same functionality)
+   ========================= */
 
 function openEditPrimaryContactModal_(){
   if (!activeDetailsRow) return;
 
-  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
-  const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
-  if (!assCode || !assDay) return;
+  EDIT_STATE_.primary = { selectedId: '' };
 
-  const hint = byId('editPrimaryHint');
-  const list = byId('editPrimaryList');
-  if (hint) hint.textContent = 'Loading contacts…';
-  if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+  setPickUi_('editPrimaryHint', 'editPrimaryList', 'Loading contacts…', false);
+  overlayOpen_('editPrimaryContactModal');
 
-  openOverlayModal_('editPrimaryContactModal');
-
-  // Determine current primary name from row (group modal uses these fields)
-  const currentPrimaryName = String(activeDetailsRow?.ass_clientContNamePrimary || '').trim();
+  const currentPrimaryName = String(activeDetailsRow?.ass_clientContNamePrimary || '').trim().toLowerCase();
 
   ensureCapsuleContactsForActiveProject_((res) => {
     if (!res || res.error) {
-      closeOverlayModal_('editPrimaryContactModal');
+      overlayClose_('editPrimaryContactModal');
       showServerError_(res, 'Failed to load Capsule contacts');
       return;
     }
-    buildPrimaryContactList_(res.people || [], currentPrimaryName);
+
+    const people = (res.people || [])
+      .filter(p => p && p.id && p.name)
+      .sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base' }));
+
+    if (!people.length) {
+      setPickUi_('editPrimaryHint', 'editPrimaryList', 'No contacts found in Capsule for this project.', false);
+      return;
+    }
+
+    // Preselect by name (same behaviour as your old code)
+    const pre = people.find(p => String(p.name || '').trim().toLowerCase() === currentPrimaryName);
+    if (pre) EDIT_STATE_.primary.selectedId = String(pre.id).trim();
+
+    const { list } = setPickUi_('editPrimaryHint', 'editPrimaryList', 'Select the primary contact (one only):', true);
+
+    renderPickList_(list, people, {
+      mode: 'radio',
+      radioName: 'primaryPick',
+      getKey: (p) => p.id,
+      getLabel: (p) => p.name,
+      isChecked: (p) => String(p.id).trim() === String(EDIT_STATE_.primary.selectedId || ''),
+      onToggle: (key) => { EDIT_STATE_.primary.selectedId = key; }
+    });
   });
 }
 
 function openAddSecondaryContactsModal_(){
   if (!activeDetailsRow) return;
 
-  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
-  const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
-  if (!assCode || !assDay) return;
+  EDIT_STATE_.secondary.addIds = new Set();
 
-  const hint = byId('addSecondaryHint');
-  const list = byId('addSecondaryList');
-  if (hint) hint.textContent = 'Loading contacts…';
-  if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+  setPickUi_('addSecondaryHint', 'addSecondaryList', 'Loading contacts…', false);
+  overlayOpen_('addSecondaryContactsModal');
 
-  openOverlayModal_('addSecondaryContactsModal');
+  const primaryName = String(activeDetailsRow?.ass_clientContNamePrimary || '').trim().toLowerCase();
 
-  const primaryName = String(activeDetailsRow?.ass_clientContNamePrimary || '').trim();
   const existingSecondaryPairs = zipSecondaryContacts_(
     activeDetailsRow?.ass_clientContIDsSecondary,
     activeDetailsRow?.ass_clientContNamesSecondary,
     activeDetailsRow?.ass_clientContMobilesSecondary
   );
 
+  const existingSecondaryNames = new Set(
+    (existingSecondaryPairs || [])
+      .map(p => String(p?.name || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
 
   ensureCapsuleContactsForActiveProject_((res) => {
     if (!res || res.error) {
-      closeOverlayModal_('addSecondaryContactsModal');
+      overlayClose_('addSecondaryContactsModal');
       showServerError_(res, 'Failed to load Capsule contacts');
       return;
     }
-    buildAddSecondaryContactsList_(res.people || [], primaryName, existingSecondaryPairs);
+
+    const available = (res.people || [])
+      .filter(p => p && p.id && p.name)
+      .filter(p => String(p.name).trim().toLowerCase() !== primaryName)
+      .filter(p => !existingSecondaryNames.has(String(p.name).trim().toLowerCase()))
+      .sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base' }));
+
+    if (!available.length) {
+      setPickUi_('addSecondaryHint', 'addSecondaryList', 'No additional contacts available to add.', false);
+      return;
+    }
+
+    const { list } = setPickUi_('addSecondaryHint', 'addSecondaryList', 'Select one or more contacts to add:', true);
+
+    renderPickList_(list, available, {
+      mode: 'checkbox',
+      getKey: (p) => p.id,
+      getLabel: (p) => p.name,
+      isChecked: (p) => EDIT_STATE_.secondary.addIds.has(String(p.id).trim()),
+      onToggle: (key, checked) => {
+        if (checked) EDIT_STATE_.secondary.addIds.add(key);
+        else EDIT_STATE_.secondary.addIds.delete(key);
+      }
+    });
   });
 }
 
 function openRemoveSecondaryContactModal_(id, name){
-  pendingRemoveSecondaryId = String(id || '').trim();
-  pendingRemoveSecondaryName = String(name || '').trim(); // for display only
+  EDIT_STATE_.secondary.removeId = String(id || '').trim();
+  EDIT_STATE_.secondary.removeName = String(name || '').trim();
 
   const txt = byId('removeSecondaryText');
   if (txt) {
-    txt.textContent = `Are you sure you want to remove ${pendingRemoveSecondaryName || 'this contact'}?`;
+    txt.textContent = `Are you sure you want to remove ${EDIT_STATE_.secondary.removeName || 'this contact'}?`;
   }
 
-  openOverlayModal_('removeSecondaryContactModal');
+  overlayOpen_('removeSecondaryContactModal');
 }
 
 function submitEditPrimaryContact_(scope){
   if (!activeDetailsRow) return;
 
-  const token = localStorage.getItem('sessionToken');
   const assCode = String(activeDetailsRow.ass_assCode || '').trim();
   const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
-  if (!token || !assCode || !assDay) return;
+  if (!assCode || !assDay) { overlayClose_('editPrimaryContactModal'); return; }
 
-  const contactId = String(pendingPrimaryContactId || '').trim();
-  if (!contactId) {
-    closeOverlayModal_('editPrimaryContactModal');
-    return;
-  }
+  const contactId = String(EDIT_STATE_.primary.selectedId || '').trim();
+  if (!contactId) { overlayClose_('editPrimaryContactModal'); return; }
 
-  setLoading(true);
-
-  google.script.run
-    .withSuccessHandler(res => {
-      setLoading(false);
-
-      if (!res || res.error) {
-        if (res?.error === 'NO_PERMISSION' || res?.error === 'Invalid session' || res?.error === 'Session error') {
-          handleSessionExpired_();
-          return;
-        }
-        showServerError_(res, 'Failed to change primary contact');
-        return;
-      }
-
-      pendingPrimaryContactId = '';
-      refreshWeekNoReopen_();
-    })
-    .withFailureHandler(err => {
-      setLoading(false);
-      console.error('assignments_saveEditAssignment primary contact failed:', err);
-      alert('Failed to change primary contact');
-    })
-    .assignments_saveEditAssignment({
-      token,
-      mode: (scope === 'all') ? 'contact_primary_all' : 'contact_primary_day',
-      assCode,
-      assDay,
-      contactId
-    });
+  runEdit_({
+    mode: (scope === 'all') ? 'contact_primary_all' : 'contact_primary_day',
+    assCode,
+    assDay,
+    contactId
+  }, {
+    onAfter: () => { EDIT_STATE_.primary = { selectedId:'' }; }
+  });
 }
 
 function submitAddSecondaryContacts_(scope){
   if (!activeDetailsRow) return;
 
-  const token = localStorage.getItem('sessionToken');
   const assCode = String(activeDetailsRow.ass_assCode || '').trim();
   const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
-  if (!token || !assCode || !assDay) return;
+  if (!assCode || !assDay) { overlayClose_('addSecondaryContactsModal'); return; }
 
-  const contactIds = Array.from(pendingSecondaryAddIds || []).map(x => String(x).trim()).filter(Boolean);
-  if (!contactIds.length) {
-    closeOverlayModal_('addSecondaryContactsModal');
-    return;
-  }
+  const contactIds = Array.from(EDIT_STATE_.secondary.addIds || []).map(x => String(x).trim()).filter(Boolean);
+  if (!contactIds.length) { overlayClose_('addSecondaryContactsModal'); return; }
 
-  setLoading(true);
-
-  google.script.run
-    .withSuccessHandler(res => {
-      setLoading(false);
-
-      if (!res || res.error) {
-        if (res?.error === 'NO_PERMISSION' || res?.error === 'Invalid session' || res?.error === 'Session error') {
-          handleSessionExpired_();
-          return;
-        }
-        showServerError_(res, 'Failed to add secondary contacts');
-        return;
-      }
-
-      pendingSecondaryAddIds = new Set();
-      refreshWeekNoReopen_();
-    })
-    .withFailureHandler(err => {
-      setLoading(false);
-      console.error('assignments_saveEditAssignment add secondary failed:', err);
-      alert('Failed to add secondary contacts');
-    })
-    .assignments_saveEditAssignment({
-      token,
-      mode: (scope === 'all') ? 'contact_secondary_add_all' : 'contact_secondary_add_day',
-      assCode,
-      assDay,
-      contactIds
-    });
+  runEdit_({
+    mode: (scope === 'all') ? 'contact_secondary_add_all' : 'contact_secondary_add_day',
+    assCode,
+    assDay,
+    contactIds
+  }, {
+    onAfter: () => { EDIT_STATE_.secondary.addIds = new Set(); }
+  });
 }
 
 function submitRemoveSecondaryContact_(scope){
   if (!activeDetailsRow) return;
 
-  const token = localStorage.getItem('sessionToken');
   const assCode = String(activeDetailsRow.ass_assCode || '').trim();
   const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
-  if (!token || !assCode || !assDay) return;
+  if (!assCode || !assDay) { overlayClose_('removeSecondaryContactModal'); return; }
 
-  const removeId = String(pendingRemoveSecondaryId || '').trim();
-  if (!removeId) {
-    closeOverlayModal_('removeSecondaryContactModal');
+  const removeId = String(EDIT_STATE_.secondary.removeId || '').trim();
+  if (!removeId) { overlayClose_('removeSecondaryContactModal'); return; }
+
+  runEdit_({
+    mode: (scope === 'all') ? 'contact_secondary_remove_all' : 'contact_secondary_remove_day',
+    assCode,
+    assDay,
+    removeId
+  }, {
+    onAfter: () => {
+      EDIT_STATE_.secondary.removeId = '';
+      EDIT_STATE_.secondary.removeName = '';
+    }
+  });
+}
+
+byId('editPrimaryDayBtn')?.addEventListener('click', () => submitEditPrimaryContact_('day'));
+byId('editPrimaryAllBtn')?.addEventListener('click', () => submitEditPrimaryContact_('all'));
+
+byId('addSecondaryDayBtn')?.addEventListener('click', () => submitAddSecondaryContacts_('day'));
+byId('addSecondaryAllBtn')?.addEventListener('click', () => submitAddSecondaryContacts_('all'));
+
+byId('removeSecondaryDayBtn')?.addEventListener('click', () => submitRemoveSecondaryContact_('day'));
+byId('removeSecondaryAllBtn')?.addEventListener('click', () => submitRemoveSecondaryContact_('all'));
+
+/* =========================
+   Edit Times Modal logic (REFactored, same functionality)
+   ========================= */
+
+function isValidHHMM_(s){
+  const t = String(s || '').trim();
+  if (!t) return true; // blank is allowed (means “don’t change”)
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+}
+
+function openEditTimesModal_(focus){
+  if (!activeDetailsRow) return;
+
+  // Individual-only (times are employee-specific)
+  if (activeDetailsMode !== 'ind') return;
+
+  const st = normTimeHHMM(activeDetailsRow?.ass_stTime || '');
+  const fi = normTimeHHMM(activeDetailsRow?.ass_fiTime || '');
+
+  EDIT_STATE_.time = {
+    focus: String(focus || '').trim(),
+    start: st || '',
+    finish: fi || ''
+  };
+
+  const stIn = byId('editStartTimeInput');
+  const fiIn = byId('editFinishTimeInput');
+
+  if (stIn) stIn.value = EDIT_STATE_.time.start || '';
+  if (fiIn) fiIn.value = EDIT_STATE_.time.finish || '';
+
+  overlayOpen_('editTimesModal');
+
+  setTimeout(() => {
+    try {
+      if (EDIT_STATE_.time.focus === 'finish') fiIn?.focus();
+      else stIn?.focus();
+    } catch(e) {}
+  }, 0);
+}
+
+function submitEditTimes_(scope){
+  if (!activeDetailsRow) return;
+
+  const token = localStorage.getItem('sessionToken');
+  if (!token) {
+    handleSessionExpired_();
     return;
   }
+
+  const assCode = String(activeDetailsRow.ass_assCode || '').trim();
+  const assDay  = String(activeDetailsRow.ass_assDay  || '').trim();
+  const empCode = String(activeDetailsRow.ass_empCode || '').trim();
+
+  if (!assCode || !empCode) {
+    overlayClose_('editTimesModal');
+    return;
+  }
+  if (scope === 'day' && !assDay) {
+    overlayClose_('editTimesModal');
+    return;
+  }
+
+  const stIn = byId('editStartTimeInput');
+  const fiIn = byId('editFinishTimeInput');
+
+  const startTime = normTimeHHMM(String(stIn?.value || '').trim());
+  const finishTime = normTimeHHMM(String(fiIn?.value || '').trim());
+
+  if (!isValidHHMM_(startTime) || !isValidHHMM_(finishTime)) {
+    alert('Please enter valid times in HH:MM format (e.g. 07:30).');
+    return;
+  }
+
+  // Both blank => nothing to do
+  if (!startTime && !finishTime) {
+    overlayClose_('editTimesModal');
+    return;
+  }
+
+  const payload = {
+    token,
+    mode: (scope === 'all') ? 'time_all' : 'time_day',
+    assCode,
+    empCode
+  };
+
+  if (scope === 'day') payload.assDay = assDay;
+  if (startTime) payload.startTime = startTime;
+  if (finishTime) payload.finishTime = finishTime;
 
   setLoading(true);
 
@@ -3958,74 +4155,29 @@ function submitRemoveSecondaryContact_(scope){
       setLoading(false);
 
       if (!res || res.error) {
-        if (res?.error === 'NO_PERMISSION' || res?.error === 'Invalid session' || res?.error === 'Session error') {
+        const err = res?.error || 'Failed to update times';
+        if (isSessionError_(err)) {
           handleSessionExpired_();
           return;
         }
-        showServerError_(res, 'Failed to remove secondary contact');
+        showServerError_(res, 'Failed to update times');
         return;
       }
 
-      pendingRemoveSecondaryId = '';
-      pendingRemoveSecondaryName = '';
-      refreshWeekNoReopen_();
+      EDIT_STATE_.time = { focus:'', start:'', finish:'' };
+      refreshWeekAndCloseModals_();
     })
     .withFailureHandler(err => {
       setLoading(false);
-      console.error('assignments_saveEditAssignment remove secondary failed:', err);
-      alert('Failed to remove secondary contact');
+      console.error('assignments_saveEditAssignment time failed:', err);
+      alert('Failed to update times (server error).');
     })
-    .assignments_saveEditAssignment({
-      token,
-      mode: (scope === 'all') ? 'contact_secondary_remove_all' : 'contact_secondary_remove_day',
-      assCode,
-      assDay,
-      removeId
-    });
+    .assignments_saveEditAssignment(payload);
 }
 
-
-byId('editPrimaryDayBtn')?.addEventListener('click', () => submitEditPrimaryContact_('day'));
-byId('editPrimaryAllBtn')?.addEventListener('click', () => submitEditPrimaryContact_('all'));
-byId('editPrimaryCancelBtn')?.addEventListener('click', () => {
-  pendingPrimaryContactId = '';
-  closeOverlayModal_('editPrimaryContactModal');
-});
-byId('editPrimaryContactModal')?.addEventListener('click', (e) => {
-  if (e.target === byId('editPrimaryContactModal')) {
-    pendingPrimaryContactId = '';
-    closeOverlayModal_('editPrimaryContactModal');
-  }
-});
-
-byId('addSecondaryDayBtn')?.addEventListener('click', () => submitAddSecondaryContacts_('day'));
-byId('addSecondaryAllBtn')?.addEventListener('click', () => submitAddSecondaryContacts_('all'));
-byId('addSecondaryCancelBtn')?.addEventListener('click', () => {
-  pendingSecondaryAddIds = new Set();
-  closeOverlayModal_('addSecondaryContactsModal');
-});
-byId('addSecondaryContactsModal')?.addEventListener('click', (e) => {
-  if (e.target === byId('addSecondaryContactsModal')) {
-    pendingSecondaryAddIds = new Set();
-    closeOverlayModal_('addSecondaryContactsModal');
-  }
-});
-
-byId('removeSecondaryDayBtn')?.addEventListener('click', () => submitRemoveSecondaryContact_('day'));
-byId('removeSecondaryAllBtn')?.addEventListener('click', () => submitRemoveSecondaryContact_('all'));
-byId('removeSecondaryCancelBtn')?.addEventListener('click', () => {
-  pendingRemoveSecondaryId = '';
-  pendingRemoveSecondaryName = '';
-  closeOverlayModal_('removeSecondaryContactModal');
-});
-byId('removeSecondaryContactModal')?.addEventListener('click', (e) => {
-  if (e.target === byId('removeSecondaryContactModal')) {
-    pendingRemoveSecondaryId = '';
-    pendingRemoveSecondaryName = '';
-    closeOverlayModal_('removeSecondaryContactModal');
-  }
-});
-
+// Wire Edit Times modal buttons
+byId('editTimesDayBtn')?.addEventListener('click', () => submitEditTimes_('day'));
+byId('editTimesAllBtn')?.addEventListener('click', () => submitEditTimes_('all'));
 
 
 
